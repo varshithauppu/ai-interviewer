@@ -19,9 +19,9 @@ def test_native_streamlit_app_renders_without_a_backend_url():
     app = AppTest.from_file(str(STREAMLIT_APP)).run(timeout=15)
 
     assert not app.exception
-    assert any(button.label == "Try demo" for button in app.button)
+    assert any(button.label == "Try the demo" for button in app.button)
 
-    next(button for button in app.button if button.label == "Try demo").click().run(timeout=15)
+    next(button for button in app.button if button.label == "Try the demo").click().run(timeout=15)
 
     assert not app.exception
     assert any(widget.label == "Target job role" for widget in app.text_input)

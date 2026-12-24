@@ -76,21 +76,141 @@ for key, default in {
 st.markdown(
     """
     <style>
-      :root { --brand: #6558d3; --ink: #25233a; --muted: #6b6880; }
-      [data-testid="stAppViewContainer"] { background: #faf9ff; color: var(--ink); }
-      [data-testid="stHeader"] { background: rgba(250, 249, 255, .92); }
-      .block-container { max-width: 1120px; padding-top: 1.5rem; padding-bottom: 3rem; }
-      .brand-line { color: var(--brand); font-weight: 750; letter-spacing: -.02em; }
-      .eyebrow { color: var(--brand); font-size: .82rem; font-weight: 700; letter-spacing: .11em; text-transform: uppercase; }
-      .hero-card, .soft-card { background: white; border: 1px solid #ebe8fa; border-radius: 22px; padding: 1.5rem; }
-      .hero-card { padding: 2.4rem; box-shadow: 0 18px 55px rgba(65, 54, 140, .08); }
-      div[data-testid="stVerticalBlockBorderWrapper"] { background: white; border-color: #ebe8fa; border-radius: 22px; }
-      .hero-card h1 { font-size: clamp(2.4rem, 5vw, 4.2rem); line-height: 1.04; letter-spacing: -.05em; color: var(--ink); }
-      .hero-card p, .muted { color: var(--muted); }
-      div.stButton > button[kind="primary"] { background: var(--brand); border-color: var(--brand); }
-      div.stButton > button { border-radius: 12px; min-height: 2.8rem; }
-      [data-testid="stMetric"] { background: white; border: 1px solid #ebe8fa; border-radius: 16px; padding: 1rem; }
-      [data-testid="stExpander"] { background: white; border-radius: 14px; }
+      :root {
+        --blue: #6558d3;
+        --blue-dark: #4d40b5;
+        --ink: #28263b;
+        --muted: #77758b;
+        --line: #e9e6f1;
+        --lavender: #f0edff;
+        --mint: #e4f7f0;
+        --peach: #fff0e6;
+      }
+      [data-testid="stAppViewContainer"] {
+        color: var(--ink);
+        background: radial-gradient(ellipse at 12% 0%, #f5f1ff 0, transparent 30rem), #fffefd;
+      }
+      [data-testid="stHeader"] { background: rgba(255, 254, 253, .9); }
+      [data-testid="stToolbar"], #MainMenu, footer { visibility: hidden; height: 0; }
+      .block-container { max-width: 1180px; padding: .8rem 1.4rem 3rem; }
+      .site-header {
+        min-height: 68px; display: flex; align-items: center; justify-content: space-between;
+        gap: 1.5rem; border-bottom: 1px solid var(--line); margin-bottom: 1rem;
+      }
+      .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 750; color: var(--ink); }
+      .brand, .brand strong { color: var(--ink) !important; }
+      .brand strong { color: var(--blue) !important; }
+      .brand-mark {
+        width: 40px; height: 40px; display: grid; place-items: center; border-radius: 13px;
+        color: white; background: linear-gradient(135deg, #8a77e8, #5749c5 72%, #5142b3);
+        box-shadow: 0 8px 20px rgba(101, 88, 211, .24);
+      }
+      .main-nav { display: flex; justify-content: center; gap: 1.5rem; }
+      .main-nav a, a.eyebrow { color: #59647a !important; font-size: 13px; font-weight: 700; text-decoration: none; }
+      .main-nav a:hover, a.eyebrow:hover { color: var(--blue) !important; }
+      .eyebrow { color: var(--blue); font-size: .72rem; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
+      .hero {
+        min-height: 480px; display: grid; grid-template-columns: 1fr 1fr; align-items: center;
+        gap: 3rem; padding: 2rem 0 3.5rem;
+      }
+      .hero-badge {
+        display: inline-flex; align-items: center; gap: 9px; border: 1px solid #dfd9fb;
+        border-radius: 999px; padding: 7px 11px; color: #625e79; background: #f8f6ff;
+        font-size: 12px; font-weight: 800;
+      }
+      .hero-badge i { width: 8px; height: 8px; border-radius: 50%; background: #45b69a; }
+      .hero h1 { margin: 18px 0; font-size: clamp(42px, 5vw, 65px); line-height: 1.04; letter-spacing: -.05em; }
+      .hero h1 span { background: linear-gradient(95deg, #6558d3 12%, #8b68d8 55%, #4bb49d 100%); background-clip: text; color: transparent; }
+      .hero-copy { max-width: 540px; color: var(--muted); font-size: 16px; line-height: 1.75; }
+      .trust-row { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1.5rem; color: #657187; font-size: 11px; font-weight: 700; }
+      .trust-row span::first-letter { color: #45b69a; }
+      .hero-visual { position: relative; display: grid; place-items: center; min-height: 390px; }
+      .preview-glow { position: absolute; width: 390px; height: 390px; border-radius: 50%; background: radial-gradient(circle, rgba(137,118,232,.2), rgba(118,190,169,.09) 48%, transparent 70%); }
+      .preview-card {
+        position: relative; z-index: 2; width: min(100%, 400px); border: 1px solid #dde5f4; border-radius: 18px;
+        background: white; box-shadow: 0 28px 70px rgba(41,70,125,.16); padding: 14px; transform: rotate(.5deg);
+      }
+      .preview-top { display: flex; align-items: center; justify-content: space-between; padding: 7px; font-size: 12px; font-weight: 800; }
+      .timer-chip { border-radius: 999px; padding: 6px 10px; color: #4c5a70; background: #f2f5fa; font-size: 11px; }
+      .video-preview { min-height: 210px; display: grid; place-items: center; border-radius: 12px; background: linear-gradient(145deg,#f0edff,#e3f5ef 68%,#fff0e6); }
+      .avatar-face {
+        width: 105px; height: 105px; display: grid; place-items: center; border: 8px solid rgba(255,255,255,.75);
+        border-radius: 50%; background: linear-gradient(145deg,#fff,#e8e2ff); color: #5b4fc2;
+        font-size: 30px; font-weight: 800; box-shadow: 0 15px 35px rgba(87,73,197,.18);
+      }
+      .avatar-label { margin-top: 8px; color: #59647a; font-size: 11px; font-weight: 700; }
+      .question-preview { margin-top: 11px; border: 1px solid #edf0f6; border-radius: 10px; padding: 11px 14px; }
+      .question-preview small { color: var(--blue); font-size: 9px; font-weight: 800; letter-spacing: .08em; }
+      .question-preview p { margin: 5px 0 0; font-size: 12px; font-weight: 700; }
+      .floating-card {
+        position: absolute; z-index: 3; display: flex; align-items: center; gap: 9px; border: 1px solid #edf0f6;
+        border-radius: 12px; background: white; padding: 10px 12px; box-shadow: 0 13px 35px rgba(35,62,112,.14);
+      }
+      .floating-card.score { right: -8px; bottom: 6px; }
+      .floating-card.skills { left: -12px; top: 36px; }
+      .floating-card small, .floating-card strong { display: block; }
+      .floating-card small { color: var(--muted); font-size: 9px; }
+      .floating-card strong { margin-top: 2px; font-size: 12px; }
+      .floating-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: var(--lavender); color: var(--blue); }
+      .landing-section { padding: 4rem 0; }
+      .section-heading { max-width: 620px; margin: 0 auto 2rem; text-align: center; }
+      .section-heading h2, .why-copy h2, .cta-section h2 { margin: .35rem 0 .6rem; font-size: 34px; letter-spacing: -.035em; }
+      .section-heading p, .why-copy > p { color: var(--muted); line-height: 1.7; }
+      .feature-grid, .steps-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+      .feature-card, .step-card {
+        min-height: 170px; border: 1px solid var(--line); border-radius: 17px; padding: 20px;
+        background: rgba(255,254,253,.9);
+      }
+      .feature-icon, .step-icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 13px; background: var(--lavender); font-size: 20px; }
+      .feature-card:nth-child(2) .feature-icon, .step-card:nth-child(2) .step-icon { background: var(--mint); }
+      .feature-card:nth-child(3) .feature-icon, .step-card:nth-child(3) .step-icon { background: var(--peach); }
+      .feature-card h3, .step-card h3 { margin: 14px 0 6px; font-size: 15px; }
+      .feature-card p, .step-card p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.65; }
+      .steps-panel { border: 1px solid #eeeaf7; border-radius: 24px; padding: 2rem; background: linear-gradient(120deg,#f6f3ff 0%,#f4fbf7 100%); }
+      .why-panel { border: 1px solid var(--line); border-radius: 20px; padding: 22px; background: white; box-shadow: 0 20px 50px rgba(66,55,128,.1); }
+      .skill-line { display: flex; justify-content: space-between; margin: 14px 0 6px; color: #59647a; font-size: 12px; }
+      .skill-track { height: 7px; overflow: hidden; border-radius: 999px; background: #edf1f7; }
+      .skill-track i { display: block; height: 100%; border-radius: inherit; background: var(--blue); }
+      .cta-section { margin: 2rem 0; border-radius: 22px; padding: 2.4rem; color: white; background: linear-gradient(125deg,#5144b5,#6d5ed1 65%,#7e6cd9); }
+      .cta-section h2 { color: white; }
+      .cta-section p { color: #eeeaff; }
+      .site-footer { display: flex; justify-content: space-between; gap: 1rem; border-top: 1px solid var(--line); padding: 1.5rem 0; color: var(--muted); font-size: 12px; }
+      .auth-promo {
+        min-height: 420px; border-radius: 24px; padding: 2.5rem; color: white;
+        background: linear-gradient(145deg,#4f43b2,#695bd0 65%,#8070dc);
+        box-shadow: 0 22px 55px rgba(76,64,170,.2);
+      }
+      .auth-promo h2 { margin: 1rem 0; font-size: 38px; line-height: 1.12; letter-spacing: -.04em; }
+      .auth-promo p { color: #ece9ff; line-height: 1.7; }
+      [data-testid="stVerticalBlockBorderWrapper"] { border-color: var(--line); border-radius: 18px; background: white; }
+      [data-testid="stForm"] { border: 1px solid var(--line); border-radius: 17px; padding: 1.2rem; background: white; }
+      [data-testid="stMetric"] { border: 1px solid var(--line); border-radius: 15px; padding: 1rem; background: white; }
+      [data-testid="stExpander"] { border-radius: 14px; background: white; }
+      div.stButton > button {
+        min-height: 2.7rem; border: 1px solid var(--line) !important; border-radius: 11px;
+        background: white !important; color: var(--ink) !important; font-weight: 700;
+      }
+      div.stButton > button[kind="primary"] {
+        border-color: var(--blue) !important; background: var(--blue) !important; color: white !important;
+      }
+      div.stButton > button[kind="primary"]:hover { border-color: var(--blue-dark) !important; background: var(--blue-dark) !important; }
+      div.stButton > button:not([kind="primary"]):hover { border-color: #d8d2f3 !important; color: var(--blue) !important; }
+      input, textarea { border-radius: 10px !important; }
+      @media (max-width: 760px) {
+        .block-container { padding-right: 1rem; padding-left: 1rem; }
+        .main-nav { display: none; }
+        .hero { grid-template-columns: 1fr; gap: 1rem; padding: 2rem 0; }
+        .hero h1 { font-size: 43px; }
+        .hero-visual { min-height: 330px; }
+        .preview-glow { width: 300px; height: 300px; }
+        .floating-card { display: none; }
+        .feature-grid, .steps-grid { grid-template-columns: 1fr; }
+        .landing-section { padding: 2.5rem 0; }
+        .steps-panel, .cta-section { padding: 1.4rem; }
+        .site-footer { flex-direction: column; }
+        .auth-promo { min-height: 260px; padding: 1.5rem; }
+        .auth-promo h2 { font-size: 30px; }
+      }
     </style>
     """,
     unsafe_allow_html=True,
@@ -104,7 +224,10 @@ def set_page(page: str) -> None:
 def render_topbar() -> None:
     brand, first_action, second_action = st.columns([5, 1, 1])
     with brand:
-        st.markdown('<div class="brand-line">✦ AI Interviewer</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="brand"><span class="brand-mark">✦</span><span>AI <strong>Interviewer</strong></span></div>',
+            unsafe_allow_html=True,
+        )
     with first_action:
         destination = "dashboard" if st.session_state.account or st.session_state.demo_mode else "home"
         label = "Dashboard" if destination == "dashboard" else "Home"
@@ -129,107 +252,188 @@ def render_topbar() -> None:
 
 
 def render_home() -> None:
-    left, right = st.columns([1.25, 0.75], gap="large")
-    with left:
-        with st.container(border=True):
-            st.markdown('<span class="eyebrow">Your personal AI interview coach</span>', unsafe_allow_html=True)
-            st.title("Practice smarter. Interview better.")
-            st.write(
-                "Prepare with resume-based questions, practise at your own pace, "
-                "and get a clear scorecard with actionable feedback."
-            )
-    with right:
-        with st.container(border=True):
-            st.subheader("A focused practice session")
-            st.write("✦ Resume-tailored interview questions")
-            st.write("✓ Text or video-provider mode with text fallback")
-            st.write("▤ Weighted feedback and recommendations")
-
-    st.write("")
-    login, signup, demo = st.columns(3)
+    header_brand, header_nav, login, signup = st.columns([1.5, 2.6, .8, 1.1])
+    with header_brand:
+        st.markdown(
+            '<div class="brand"><span class="brand-mark">✦</span><span>AI <strong>Interviewer</strong></span></div>',
+            unsafe_allow_html=True,
+        )
+    with header_nav:
+        st.markdown(
+            '<nav class="main-nav"><a href="#home">Home</a><a href="#features">Features</a>'
+            '<a href="#how-it-works">How It Works</a><a href="#about">About</a></nav>',
+            unsafe_allow_html=True,
+        )
     with login:
-        if st.button("Log in", use_container_width=True, key="home-login"):
+        if st.button("Log in", key="home-login"):
             set_page("login")
             st.rerun()
     with signup:
-        if st.button("Create account", type="primary", use_container_width=True, key="home-signup"):
+        if st.button("Create account", type="primary", key="home-signup"):
             set_page("signup")
             st.rerun()
+
+    st.markdown(
+        """
+        <section class="hero" id="home">
+          <div>
+            <span class="hero-badge"><i></i>Your personal AI interview coach</span>
+            <h1>Practice Smarter.<br><span>Interview Better.</span><br>Get Hired.</h1>
+            <p class="hero-copy">Your personal AI interviewer helps you prepare for real-world interviews, improve your answers, identify skill gaps, and build confidence.</p>
+            <div class="trust-row"><span>✓ Role-specific questions</span><span>✓ Detailed feedback</span><span>✓ Resume analysis</span></div>
+          </div>
+          <div class="hero-visual" aria-label="AI interview dashboard preview">
+            <div class="preview-glow"></div>
+            <div class="preview-card">
+              <div class="preview-top"><strong>● AI Interview</strong><span class="timer-chip">05:00</span></div>
+              <div class="video-preview"><div><div class="avatar-face">AI</div><div class="avatar-label">AI Interviewer</div></div></div>
+              <div class="question-preview"><small>QUESTION 3 OF 5</small><p>Describe a challenging project and how you approached it.</p></div>
+            </div>
+            <div class="floating-card score"><span class="floating-icon">▥</span><div><small>Interview score</small><strong>84/100</strong></div></div>
+            <div class="floating-card skills"><span class="floating-icon">◎</span><div><small>Skills detected</small><strong>12 skills</strong></div></div>
+          </div>
+        </section>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    start, demo, spacer = st.columns([1.25, 1.1, 3.5])
+    with start:
+        if st.button("Start Free Interview  →", type="primary", use_container_width=True, key="home-start"):
+            set_page("setup" if st.session_state.account or st.session_state.demo_mode else "login")
+            st.rerun()
     with demo:
-        if st.button("Try demo", use_container_width=True, key="home-demo"):
+        if st.button("Try the demo", use_container_width=True, key="home-demo"):
             st.session_state.account = None
             st.session_state.demo_mode = True
             set_page("setup")
             st.rerun()
+    with spacer:
+        st.markdown('<a class="eyebrow" href="#features">Explore features ↓</a>', unsafe_allow_html=True)
 
-    st.divider()
-    st.subheader("How it works")
-    steps = st.columns(4)
-    for column, number, title, detail in zip(
-        steps,
-        ("01", "02", "03", "04"),
-        ("Your details", "Resume analysis", "Interview practice", "Results"),
-        (
-            "Choose a candidate name and target role.",
-            "Upload a text-based PDF resume.",
-            "Answer role-specific questions in text or video-provider mode.",
-            "Review your scores, feedback, and recommendations.",
-        ),
-    ):
-        with column:
-            st.markdown(f"### {number} · {title}")
-            st.caption(detail)
+    features = (
+        ("✦", "AI-Powered Interviews", "Practise with questions generated around your resume, projects, and target role."),
+        ("▤", "Resume Analysis", "Extract your skills, experience, education, projects, tools, and improvement areas."),
+        ("◉", "Video Interview", "Use an avatar-led interview when a provider is configured, with text fallback support."),
+        ("☏", "Text Interview", "Answer questions in a focused experience and move at your own pace."),
+        ("▥", "Instant Feedback", "Receive structured answer evaluation and actionable suggestions."),
+        ("◎", "Skill Gap Detection", "Identify what to learn next for your target role."),
+    )
+    feature_cards = "".join(
+        f'<article class="feature-card"><span class="feature-icon">{icon}</span><h3>{title}</h3><p>{detail}</p></article>'
+        for icon, title, detail in features
+    )
+    st.markdown(
+        f"""
+        <section class="landing-section" id="features">
+          <div class="section-heading"><span class="eyebrow">Everything you need</span><h2>Prepare with confidence</h2>
+          <p>A complete interview practice experience, built around your resume and target role.</p></div>
+          <div class="feature-grid">{feature_cards}</div>
+        </section>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    steps = (
+        ("01", "Enter Your Details", "Add your name and the job role you want to prepare for."),
+        ("02", "Upload Your Resume", "Upload a PDF resume so the questions match your experience."),
+        ("03", "Start Your Interview", "Choose text or video mode and practise at your own pace."),
+        ("04", "Get Your Results", "Review your scorecard, feedback, and recommended improvements."),
+    )
+    step_cards = "".join(
+        f'<article class="step-card"><span class="step-icon">{number}</span><h3>{title}</h3><p>{detail}</p></article>'
+        for number, title, detail in steps
+    )
+    st.markdown(
+        f"""
+        <section class="landing-section steps-panel" id="how-it-works">
+          <div class="section-heading"><span class="eyebrow">How it works</span><h2>Four steps to interview readiness</h2></div>
+          <div class="steps-grid">{step_cards}</div>
+        </section>
+        <section class="landing-section" id="about">
+          <div class="section-heading"><span class="eyebrow">Why AI Interviewer</span>
+          <h2>Practice the way real interviews work.</h2>
+          <p>Build the confidence to communicate clearly, explain your thinking, and support every answer with real experience.</p></div>
+        </section>
+        <section class="why-panel">
+          <strong>Performance overview</strong><span style="float:right;color:#77758b">Practice report</span>
+          <div class="skill-line"><span>Communication</span><strong>86%</strong></div><div class="skill-track"><i style="width:86%"></i></div>
+          <div class="skill-line"><span>Technical accuracy</span><strong>78%</strong></div><div class="skill-track"><i style="width:78%"></i></div>
+          <div class="skill-line"><span>Problem solving</span><strong>82%</strong></div><div class="skill-track"><i style="width:82%"></i></div>
+        </section>
+        <section class="cta-section"><span class="eyebrow">Start practicing today</span>
+          <h2>Ready to Ace Your Next Interview?</h2><p>Take the next step toward your dream career.</p>
+        </section>
+        <footer class="site-footer"><span>✦ AI Interviewer</span><span>Personalized interview practice for students and job seekers.</span><span>© 2026 AI Interviewer</span></footer>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 def render_auth(page: str) -> None:
     render_topbar()
     is_signup = page == "signup"
-    st.markdown(
-        f'<div class="eyebrow">{"Get started for free" if is_signup else "Welcome back"}</div>',
-        unsafe_allow_html=True,
-    )
-    st.title("Create your account" if is_signup else "Log in to your account")
-    with st.form(f"{page}-form"):
-        name = st.text_input("Full name") if is_signup else ""
-        email = st.text_input("Email address")
-        password = st.text_input("Password", type="password")
-        confirmation = st.text_input("Confirm password", type="password") if is_signup else ""
-        submitted = st.form_submit_button("Create account" if is_signup else "Log in", type="primary")
+    promo, form_column = st.columns([1.05, .95], gap="large")
+    with promo:
+        st.markdown(
+            f"""
+            <section class="auth-promo">
+              <span class="eyebrow" style="color:#d5ceff">{"Get started for free" if is_signup else "Welcome back"}</span>
+              <h2>Make every interview a little less intimidating.</h2>
+              <p>Get personalized practice, thoughtful feedback, and a clearer path to your next role.</p>
+              <p>✓ Questions tailored to your resume<br>✓ Actionable feedback<br>✓ Practice on your schedule</p>
+              <strong>Practice. Learn. Improve.</strong>
+            </section>
+            """,
+            unsafe_allow_html=True,
+        )
+    with form_column:
+        st.markdown(
+            f'<div class="eyebrow">{"Create your account" if is_signup else "Continue your preparation"}</div>',
+            unsafe_allow_html=True,
+        )
+        st.subheader("Get started" if is_signup else "Welcome back")
+        with st.form(f"{page}-form"):
+            name = st.text_input("Full name") if is_signup else ""
+            email = st.text_input("Email address")
+            password = st.text_input("Password", type="password")
+            confirmation = st.text_input("Confirm password", type="password") if is_signup else ""
+            submitted = st.form_submit_button("Create account" if is_signup else "Log in", type="primary")
 
-    if submitted:
-        if is_signup and (not name.strip() or password != confirmation or len(password) < 8):
-            st.error("Enter your name, use a password of at least 8 characters, and confirm it correctly.")
-            return
-        try:
-            account = backend_request(
-                "POST",
-                "/api/auth/register" if is_signup else "/api/auth/login",
-                json_body=(
-                    {"name": name, "email": email, "password": password}
-                    if is_signup
-                    else {"email": email, "password": password}
-                ),
-                anonymous=True,
-                include_owner=False,
-            )
-        except APIRequestError as exc:
-            st.error(str(exc))
-        else:
-            st.session_state.account = account
-            st.session_state.demo_mode = False
-            set_page("dashboard")
+        if submitted:
+            if is_signup and (not name.strip() or password != confirmation or len(password) < 8):
+                st.error("Enter your name, use a password of at least 8 characters, and confirm it correctly.")
+                return
+            try:
+                account = backend_request(
+                    "POST",
+                    "/api/auth/register" if is_signup else "/api/auth/login",
+                    json_body=(
+                        {"name": name, "email": email, "password": password}
+                        if is_signup
+                        else {"email": email, "password": password}
+                    ),
+                    anonymous=True,
+                    include_owner=False,
+                )
+            except APIRequestError as exc:
+                st.error(str(exc))
+            else:
+                st.session_state.account = account
+                st.session_state.demo_mode = False
+                set_page("dashboard")
+                st.rerun()
+
+        other_page = "login" if is_signup else "signup"
+        other_label = "Already have an account? Log in" if is_signup else "New here? Create an account"
+        if st.button(other_label, key=f"switch-{other_page}"):
+            set_page(other_page)
             st.rerun()
-
-    other_page = "login" if is_signup else "signup"
-    other_label = "Already have an account? Log in" if is_signup else "New here? Create an account"
-    if st.button(other_label, key=f"switch-{other_page}"):
-        set_page(other_page)
-        st.rerun()
-    if st.button("Try the demo without an account", key=f"demo-{page}"):
-        st.session_state.account = None
-        st.session_state.demo_mode = True
-        set_page("setup")
-        st.rerun()
+        if st.button("Try the demo without an account", key=f"demo-{page}"):
+            st.session_state.account = None
+            st.session_state.demo_mode = True
+            set_page("setup")
+            st.rerun()
 
 
 def render_dashboard() -> None:
