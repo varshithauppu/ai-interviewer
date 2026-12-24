@@ -1,7 +1,6 @@
 # AI Interviewer
 
-A FastAPI and JavaScript interview-practice application based on the supplied PRD.
-The optional Streamlit entry point wraps the existing website without changing its UI or interview workflow.
+An interview-practice application with a FastAPI backend and JavaScript website, plus a native Streamlit entry point that can run the same interview workflow in a single Streamlit deployment.
 
 ## Features
 
@@ -15,7 +14,7 @@ The optional Streamlit entry point wraps the existing website without changing i
 - Account registration and login with salted scrypt password hashes
 - Expiring account sessions and account-linked interview history
 - Try Demo flow for running interviews without an account
-- Streamlit wrapper for deployment through Streamlit Community Cloud
+- Native Streamlit interface for single-service deployment through Streamlit Community Cloud
 - SQLite persistence and interview session ownership tokens
 - OpenAPI documentation and Pytest coverage
 
@@ -33,16 +32,10 @@ Open <http://127.0.0.1:8000>.
 
 ## Run with Streamlit
 
-The Streamlit page embeds the existing FastAPI-hosted website. Run both processes locally:
+The native Streamlit interface calls the existing FastAPI application in-process, so no separate backend process or public backend URL is needed:
 
 ```powershell
 Copy-Item .streamlit\secrets.toml.example .streamlit\secrets.toml
-uvicorn app.main:app --reload
-```
-
-In a second terminal, run:
-
-```powershell
 streamlit run streamlit_app.py
 ```
 
@@ -50,17 +43,26 @@ Open the Streamlit URL shown in the terminal, usually <http://localhost:8501>.
 
 ## Deploy with Streamlit Community Cloud
 
-1. Deploy the FastAPI application separately and make its website URL publicly accessible.
-2. In Streamlit Community Cloud, set **Main file path** to `streamlit_app.py`.
-3. In the Streamlit app's secrets, set the FastAPI deployment's root URL:
+1. Deploy this repository to Streamlit Community Cloud.
+2. Set **Main file path** to `streamlit_app.py`.
+3. In the app's **Secrets** settings, add backend configuration in TOML format. For example:
 
    ```toml
-   AI_INTERVIEWER_WEB_URL = "https://your-deployed-fastapi-site.example.com"
+   APP_ENV = "production"
+   DATABASE_URL = "sqlite:///./ai_interviewer.db"
+   GROQ_API_KEY = ""
+   GROQ_MODEL = "qwen/qwen3.8-27b"
+   BEYOND_PRESENCE_API_KEY = ""
+   BEYOND_PRESENCE_BASE_URL = ""
+   MAX_RESUME_SIZE_MB = 5
+   INTERVIEW_QUESTION_COUNT = 3
    ```
 
-Use TOML syntax as shown; do not paste `.env` lines such as `KEY=value` into this field. The Streamlit wrapper only needs `AI_INTERVIEWER_WEB_URL`. Configure backend variables such as API keys and the database on the FastAPI hosting service, not in Streamlit secrets.
+Replace the empty `GROQ_API_KEY` value with a valid key if live AI analysis and feedback are required; keep it blank to use the built-in offline fallbacks. Configure the Beyond Presence key and its documented HTTPS base URL only if using that provider. Do not put an API key in the `BEYOND_PRESENCE_BASE_URL` field.
 
-The URL must point to the website root (the same FastAPI service serves the frontend and `/api` endpoints). `.streamlit/secrets.toml` is ignored by Git.
+Streamlit Secrets must be valid TOML, unlike `.env` files: text values require quotes, while numbers do not. The sample configuration is in `.streamlit/secrets.toml.example`; the real `.streamlit/secrets.toml` is ignored by Git.
+
+The app runs the interview API in the Streamlit process; it does not require a separate backend URL or hosting service. Streamlit Cloud's local filesystem is not durable storage, so the default SQLite database and uploaded resumes may be lost when the app restarts or redeploys. Reliable persistence requires durable storage.
 
 ## Environment
 
