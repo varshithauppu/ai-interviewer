@@ -58,7 +58,9 @@ Open the Streamlit URL shown in the terminal, usually <http://localhost:8501>.
    AI_INTERVIEWER_WEB_URL = "https://your-deployed-fastapi-site.example.com"
    ```
 
-The URL must point to the website root (the same FastAPI service serves the frontend and `/api` endpoints). Keep the FastAPI environment variables and database configured on its hosting service. `.streamlit/secrets.toml` is ignored by Git.
+Use TOML syntax as shown; do not paste `.env` lines such as `KEY=value` into this field. The Streamlit wrapper only needs `AI_INTERVIEWER_WEB_URL`. Configure backend variables such as API keys and the database on the FastAPI hosting service, not in Streamlit secrets.
+
+The URL must point to the website root (the same FastAPI service serves the frontend and `/api` endpoints). `.streamlit/secrets.toml` is ignored by Git.
 
 ## Environment
 
