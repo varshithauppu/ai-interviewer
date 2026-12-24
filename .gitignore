@@ -1,0 +1,6 @@
+.env
+*.db
+__pycache__/
+.pytest_cache/
+data/resumes/*
+!data/resumes/.gitkeep
