@@ -1,6 +1,7 @@
 # AI Interviewer
 
 A FastAPI and JavaScript interview-practice application based on the supplied PRD.
+The optional Streamlit entry point wraps the existing website without changing its UI or interview workflow.
 
 ## Features
 
@@ -14,6 +15,7 @@ A FastAPI and JavaScript interview-practice application based on the supplied PR
 - Account registration and login with salted scrypt password hashes
 - Expiring account sessions and account-linked interview history
 - Try Demo flow for running interviews without an account
+- Streamlit wrapper for deployment through Streamlit Community Cloud
 - SQLite persistence and interview session ownership tokens
 - OpenAPI documentation and Pytest coverage
 
@@ -28,6 +30,35 @@ uvicorn app.main:app --reload
 ```
 
 Open <http://127.0.0.1:8000>.
+
+## Run with Streamlit
+
+The Streamlit page embeds the existing FastAPI-hosted website. Run both processes locally:
+
+```powershell
+Copy-Item .streamlit\secrets.toml.example .streamlit\secrets.toml
+uvicorn app.main:app --reload
+```
+
+In a second terminal, run:
+
+```powershell
+streamlit run streamlit_app.py
+```
+
+Open the Streamlit URL shown in the terminal, usually <http://localhost:8501>.
+
+## Deploy with Streamlit Community Cloud
+
+1. Deploy the FastAPI application separately and make its website URL publicly accessible.
+2. In Streamlit Community Cloud, set **Main file path** to `streamlit_app.py`.
+3. In the Streamlit app's secrets, set the FastAPI deployment's root URL:
+
+   ```toml
+   AI_INTERVIEWER_WEB_URL = "https://your-deployed-fastapi-site.example.com"
+   ```
+
+The URL must point to the website root (the same FastAPI service serves the frontend and `/api` endpoints). Keep the FastAPI environment variables and database configured on its hosting service. `.streamlit/secrets.toml` is ignored by Git.
 
 ## Environment
 
