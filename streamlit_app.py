@@ -211,6 +211,302 @@ st.markdown(
         .auth-promo { min-height: 260px; padding: 1.5rem; }
         .auth-promo h2 { font-size: 30px; }
       }
+      :root {
+        --blue: #28766b;
+        --blue-dark: #18594f;
+        --ink: #243330;
+        --muted: #71807a;
+        --line: #e5e9df;
+        --lavender: #eaf3e9;
+        --mint: #e1f2e8;
+        --peach: #fff0e2;
+        color-scheme: light;
+      }
+      [data-testid="stAppViewContainer"] {
+        font-family: "DM Sans", "Segoe UI", sans-serif;
+        background:
+          radial-gradient(ellipse at 4% 4%, rgba(245, 218, 189, .42), transparent 28rem),
+          radial-gradient(ellipse at 96% 18%, rgba(198, 229, 210, .42), transparent 32rem),
+          #fbfaf5;
+      }
+      [data-testid="stHeader"] { background: rgba(251, 250, 245, .86); }
+      .block-container { max-width: 1220px; padding-top: 1rem; padding-bottom: 4rem; }
+      .brand { font-size: 18px; letter-spacing: -.03em; }
+      .brand strong { color: var(--blue) !important; }
+      .brand-mark {
+        border-radius: 14px;
+        background: linear-gradient(145deg, #32877a, #17584f);
+        box-shadow: 0 9px 22px rgba(27, 103, 91, .22);
+      }
+      .main-nav a, a.eyebrow { color: #64736e !important; }
+      .main-nav a:hover, a.eyebrow:hover { color: var(--blue) !important; }
+      .eyebrow { color: var(--blue); letter-spacing: .15em; }
+      .hero {
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        min-height: 510px;
+        border: 1px solid rgba(220, 226, 211, .85);
+        border-radius: 30px;
+        padding: 2.8rem;
+        background:
+          radial-gradient(circle at 90% 13%, rgba(246, 204, 136, .27), transparent 18rem),
+          linear-gradient(125deg, #f3f5e9, #eef6ed 58%, #f9f0e4);
+      }
+      .hero::after {
+        position: absolute;
+        z-index: -1;
+        right: -70px;
+        bottom: -210px;
+        width: 380px;
+        height: 380px;
+        border: 1px solid rgba(40, 118, 107, .12);
+        border-radius: 50%;
+        box-shadow: 0 0 0 36px rgba(40, 118, 107, .035), 0 0 0 74px rgba(40, 118, 107, .025);
+        content: "";
+      }
+      .hero-badge { border-color: #d8e7d8; color: #506a60; background: rgba(255, 255, 255, .72); }
+      .hero-badge i { background: #48a986; }
+      .hero h1 { color: #243330; font-size: clamp(44px, 5vw, 67px); }
+      h1, h2, h3 {
+        color: #20372f;
+        font-weight: 850;
+        letter-spacing: -.025em;
+      }
+      .hero h1 { font-weight: 900; letter-spacing: -.05em; }
+      [data-testid="stAppViewContainer"] h1,
+      [data-testid="stAppViewContainer"] h2,
+      [data-testid="stAppViewContainer"] h3 {
+        color: #20372f !important;
+        font-weight: 850 !important;
+        letter-spacing: -.025em;
+      }
+      [data-testid="stAppViewContainer"] .hero h1 { font-weight: 900 !important; }
+      .auth-promo h2, .cta-section h2 { color: #fff; }
+      [data-testid="stAppViewContainer"] .auth-promo h2,
+      [data-testid="stAppViewContainer"] .cta-section h2 { color: #fff !important; }
+      .eyebrow { color: #21675d; font-size: .78rem; font-weight: 850; }
+      .hero h1 span {
+        background: linear-gradient(95deg, #26766a 8%, #4b9a76 62%, #dd8c68 100%);
+        background-clip: text;
+      }
+      .hero-copy { color: #64736e; }
+      .trust-row { color: #65766f; }
+      .trust-row span::first-letter { color: #3d9a78; }
+      .hero-visual { min-height: 410px; }
+      .preview-glow {
+        background: radial-gradient(circle, rgba(66, 151, 123, .19), rgba(230, 181, 126, .12) 48%, transparent 70%);
+      }
+      .preview-card {
+        border-color: #e3e7dc;
+        border-radius: 22px;
+        box-shadow: 0 28px 65px rgba(41, 73, 62, .15);
+      }
+      .video-preview { background: linear-gradient(145deg, #e7f2e7, #e8f3ec 62%, #fff0df); }
+      .avatar-face {
+        background: linear-gradient(145deg, #fff, #e2f0e6);
+        color: #28766b;
+        box-shadow: 0 15px 35px rgba(40, 118, 107, .16);
+      }
+      .avatar-label { color: #52665e; }
+      .question-preview { border-color: #e8ebe3; border-radius: 13px; }
+      .floating-card { border-color: #e8ebe3; box-shadow: 0 13px 35px rgba(48, 77, 66, .13); }
+      .floating-icon { background: #e4f0e5; color: var(--blue); }
+      .landing-section { padding-top: 4.5rem; padding-bottom: 4.5rem; }
+      .section-heading h2, .why-copy h2, .cta-section h2 { color: #263530; }
+      .section-heading p, .why-copy > p { color: #71807a; }
+      .feature-card, .step-card {
+        border-color: #e5e9df;
+        border-radius: 20px;
+        background: rgba(255, 255, 252, .88);
+        box-shadow: 0 8px 22px rgba(48, 68, 56, .035);
+        transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+      }
+      .feature-card:hover, .step-card:hover {
+        transform: translateY(-4px);
+        border-color: #cbded0;
+        box-shadow: 0 17px 34px rgba(48, 83, 66, .1);
+      }
+      .feature-icon, .step-icon { background: #e3f0e5; color: #28766b; }
+      .feature-card:nth-child(3n + 2) .feature-icon, .step-card:nth-child(3n + 2) .step-icon {
+        background: #fff0d4;
+        color: #a6752d;
+      }
+      .feature-card:nth-child(3n) .feature-icon, .step-card:nth-child(3n) .step-icon {
+        background: #ffebe2;
+        color: #bd6d50;
+      }
+      .steps-panel {
+        border-color: #e4e9dc;
+        border-radius: 28px;
+        background: linear-gradient(125deg, #f0f5e9, #eef6ef 58%, #f8f0e4);
+      }
+      .why-panel {
+        border-color: #e5e9df;
+        border-radius: 22px;
+        background: #fffefa;
+        box-shadow: 0 20px 50px rgba(48, 68, 56, .08);
+      }
+      .skill-line { color: #64736e; }
+      .skill-track { background: #edf0e8; }
+      .skill-track i { background: linear-gradient(90deg, #28766b, #62a77a); }
+      .cta-section {
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        border-radius: 26px;
+        background: linear-gradient(120deg, #174f47, #26766b 68%, #47886e);
+        box-shadow: 0 20px 45px rgba(31, 95, 79, .2);
+      }
+      .cta-section::after {
+        position: absolute;
+        z-index: -1;
+        right: -25px;
+        top: -150px;
+        width: 340px;
+        height: 340px;
+        border: 1px solid rgba(255, 255, 255, .18);
+        border-radius: 50%;
+        box-shadow: 0 0 0 32px rgba(255, 255, 255, .04), 0 0 0 67px rgba(255, 255, 255, .03);
+        content: "";
+      }
+      .cta-section h2 { color: white; }
+      .cta-section p { color: #e4f1e8; }
+      .cta-section .eyebrow { color: #e1edb8; }
+      .auth-promo {
+        border-radius: 26px;
+        background: radial-gradient(circle at 90% 10%, rgba(222, 237, 151, .2), transparent 15rem),
+          linear-gradient(145deg, #174f47, #26766b 68%, #4a8a70);
+        box-shadow: 0 22px 55px rgba(31, 95, 79, .19);
+      }
+      .auth-promo p { color: #e5f0e8; }
+      [data-testid="stVerticalBlockBorderWrapper"], [data-testid="stForm"], [data-testid="stMetric"] {
+        border-color: var(--line);
+        border-radius: 18px;
+        background: rgba(255, 255, 252, .92);
+        box-shadow: 0 8px 24px rgba(48, 68, 56, .045);
+      }
+      [data-testid="stForm"] { padding: 1.35rem; }
+      [data-testid="stMetric"] { padding: 1rem 1.15rem; }
+      [data-testid="stExpander"] { border-color: var(--line); border-radius: 15px; background: #fffefa; }
+      [data-testid="stFileUploaderDropzone"] {
+        border: 1px dashed #9abca0 !important;
+        border-radius: 18px !important;
+        background: linear-gradient(135deg, #f1f6eb, #edf6ee) !important;
+        color: #40594d !important;
+      }
+      [data-testid="stFileUploaderDropzone"]:hover {
+        border-color: #4c9980 !important;
+        background: #eaf3e9 !important;
+      }
+      [data-testid="stFileUploaderDropzone"] [data-testid="stBaseButton-secondary"] {
+        border: 1px solid #cbdccf !important;
+        border-radius: 11px !important;
+        background: #fffefa !important;
+        color: #21675d !important;
+        font-weight: 750 !important;
+      }
+      [data-testid="stFileUploaderDropzoneInstructions"],
+      [data-testid="stFileUploaderDropzoneInstructions"] span {
+        color: #567064 !important;
+        font-weight: 600;
+      }
+      [data-testid="stWidgetLabel"], [data-testid="stWidgetLabel"] p,
+      [data-testid="stRadio"] label, [data-testid="stRadio"] label p,
+      [data-testid="stCheckbox"] label, [data-testid="stCheckbox"] label p,
+      [data-testid="stMetricLabel"], [data-testid="stMetricLabel"] p {
+        color: #40594d !important;
+        font-weight: 750 !important;
+      }
+      [data-testid="stRadio"] input[type="radio"],
+      [data-testid="stCheckbox"] input[type="checkbox"] { accent-color: #28766b; }
+      [data-testid="stCaptionContainer"],
+      [data-testid="stCaptionContainer"] p {
+        color: #687d71 !important;
+        font-weight: 600 !important;
+      }
+      div.stButton > button {
+        min-height: 2.85rem;
+        border-color: #dfe5db !important;
+        border-radius: 13px;
+        background: #fffefa !important;
+        color: #31413b !important;
+        font-weight: 750;
+        transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+      }
+      div.stButton > button[kind="primary"] {
+        border-color: var(--blue) !important;
+        background: linear-gradient(135deg, #328579, #21675d) !important;
+        color: white !important;
+        box-shadow: 0 8px 18px rgba(34, 112, 98, .17);
+      }
+      div.stButton > button[kind="primary"]:hover {
+        border-color: var(--blue-dark) !important;
+        background: var(--blue-dark) !important;
+        transform: translateY(-1px);
+        box-shadow: 0 11px 22px rgba(34, 112, 98, .22);
+      }
+      div.stButton > button:not([kind="primary"]):hover {
+        border-color: #bdd6c8 !important;
+        color: var(--blue) !important;
+        transform: translateY(-1px);
+      }
+      input, textarea { border-radius: 12px !important; }
+      [data-testid="stTextInput"] [data-baseweb="input"] > div,
+      [data-testid="stNumberInput"] [data-baseweb="input"] > div,
+      [data-testid="stDateInput"] [data-baseweb="input"] > div,
+      [data-testid="stTextArea"] [data-baseweb="textarea"] > div {
+        border-color: #dce4d9 !important;
+        background-color: #fffefa !important;
+      }
+      [data-testid="stTextInputRootElement"],
+      [data-testid="stNumberInputRootElement"],
+      [data-testid="stDateInputRootElement"],
+      [data-testid="stTimeInputRootElement"],
+      [data-testid="stTextAreaRootElement"] {
+        border: 1px solid #cbdccf !important;
+        border-radius: 13px !important;
+        background-color: #fffefa !important;
+        box-shadow: 0 3px 10px rgba(39, 80, 58, .045);
+      }
+      [data-testid="stTextInputRootElement"]:focus-within,
+      [data-testid="stNumberInputRootElement"]:focus-within,
+      [data-testid="stDateInputRootElement"]:focus-within,
+      [data-testid="stTimeInputRootElement"]:focus-within,
+      [data-testid="stTextAreaRootElement"]:focus-within {
+        border-color: #4c9980 !important;
+        box-shadow: 0 0 0 3px rgba(76, 153, 128, .14);
+      }
+      [data-testid="stTextInput"] input,
+      [data-testid="stNumberInput"] input,
+      [data-testid="stDateInput"] input,
+      [data-testid="stTextArea"] textarea {
+        color: #243330 !important;
+        background-color: #fffefa !important;
+        caret-color: #28766b;
+        color-scheme: light;
+      }
+      [data-testid="stWidgetLabel"],
+      [data-testid="stWidgetLabel"] p {
+        color: #40594d !important;
+        font-weight: 750 !important;
+      }
+      input::placeholder, textarea::placeholder { color: #84948a !important; opacity: 1 !important; }
+      input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus {
+        -webkit-text-fill-color: #243330;
+        box-shadow: 0 0 0 1000px #fffefa inset;
+      }
+      [data-baseweb="input"] > div:focus-within, [data-baseweb="textarea"] > div:focus-within {
+        border-color: #4c9980;
+        box-shadow: 0 0 0 3px rgba(76, 153, 128, .13);
+      }
+      [data-testid="stProgress"] > div > div { background: linear-gradient(90deg, #28766b, #68a77d); }
+      @media (max-width: 760px) {
+        .block-container { padding-top: .5rem; }
+        .hero { min-height: 0; padding: 1.5rem; border-radius: 23px; }
+        .hero-visual { min-height: 330px; }
+        .landing-section { padding-top: 2.8rem; padding-bottom: 2.8rem; }
+      }
     </style>
     """,
     unsafe_allow_html=True,
@@ -314,7 +610,7 @@ def render_home() -> None:
     features = (
         ("✦", "AI-Powered Interviews", "Practise with questions generated around your resume, projects, and target role."),
         ("▤", "Resume Analysis", "Extract your skills, experience, education, projects, tools, and improvement areas."),
-        ("◉", "Video Interview", "Use an avatar-led interview when a provider is configured, with text fallback support."),
+        ("◉", "Video Interview", "Talk with your configured Beyond Presence Managed Agent during interview practice."),
         ("☏", "Text Interview", "Answer questions in a focused experience and move at your own pace."),
         ("▥", "Instant Feedback", "Receive structured answer evaluation and actionable suggestions."),
         ("◎", "Skill Gap Detection", "Identify what to learn next for your target role."),
@@ -659,6 +955,7 @@ def render_mode() -> None:
         format_func=lambda value: "Text interview" if value == "text" else "Video interview",
         horizontal=True,
     )
+    st.caption("Video mode requires a Beyond Presence Managed Agent ID in BEYOND_PRESENCE_AGENT_ID.")
     if st.session_state.mode_notice:
         st.warning(st.session_state.mode_notice)
     if st.button("Start interview", type="primary"):
@@ -675,8 +972,10 @@ def render_mode() -> None:
                     active["mode"] = "text"
                 else:
                     active["mode"] = "video"
+                    active["video_url"] = video["embed_url"]
             else:
                 active["mode"] = "text"
+                active.pop("video_url", None)
         except APIRequestError as exc:
             st.error(str(exc))
             return
@@ -728,6 +1027,9 @@ def render_interview() -> None:
     st.markdown('<div class="eyebrow">Interview in progress · 5-minute practice format</div>', unsafe_allow_html=True)
     if st.session_state.mode_notice:
         st.warning(st.session_state.mode_notice)
+    if active.get("mode") == "video" and active.get("video_url"):
+        st.info("Talk with the video interviewer, then type your answer below to include it in your existing scorecard.")
+        st.components.v1.iframe(active["video_url"], height=560, scrolling=True)
     st.title(f"Question {question['sequence_number']} of {question['total']}")
     st.progress((question["sequence_number"] - 1) / question["total"])
     st.caption(question["category"])

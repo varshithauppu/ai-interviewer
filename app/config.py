@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     groq_model: str = "qwen/qwen3.8-27b"
     beyond_presence_api_key: str = ""
     beyond_presence_base_url: str = ""
+    beyond_presence_agent_id: str = ""
     max_resume_size_mb: int = 5
     interview_question_count: int = 3
     cors_origins: str = "http://127.0.0.1:8000,http://localhost:8000"

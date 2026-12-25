@@ -274,7 +274,7 @@ def test_complete_text_interview_workflow_with_mocked_ai(client, monkeypatch):
     def evaluate_with_one_rate_limit(*args):
         nonlocal evaluation_calls, rate_limit_once
         evaluation_calls += 1
-        if rate_limit_once and evaluation_calls == 3:
+        if rate_limit_once and evaluation_calls == 2:
             rate_limit_once = False
             raise GroqRateLimitError("The AI service is rate limited.")
         return evaluation
@@ -322,17 +322,19 @@ def test_complete_text_interview_workflow_with_mocked_ai(client, monkeypatch):
         )
         assert answer.status_code == 200
 
-    incomplete = client.post(f"/api/interviews/{interview['id']}/complete", headers=headers)
-    assert incomplete.status_code == 502
-    assert "rate limited" in incomplete.json()["detail"]
-
     complete = client.post(f"/api/interviews/{interview['id']}/complete", headers=headers)
     assert complete.status_code == 200
-    assert evaluation_calls == 4
+    assert evaluation_calls == 2
     result = client.get(f"/api/interviews/{interview['id']}/result", headers=headers)
     assert result.status_code == 200
-    assert result.json()["overall_score"] == 74.0
     assert len(result.json()["question_evaluations"]) == 3
+    assert result.json()["score_notice"]
+    assert "local practice estimates" in result.json()["score_notice"]
+    assert result.json()["question_evaluations"][0]["feedback"] == evaluation["feedback"]
+    assert all(
+        item["feedback"].startswith("LOCAL PRACTICE ESTIMATE:")
+        for item in result.json()["question_evaluations"][1:]
+    )
 
 
 @pytest.mark.parametrize(
@@ -380,15 +382,26 @@ def test_text_interview_uses_visible_fallback_when_ai_questions_unavailable(
     assert notice in start.json()["question_notice"]
 
 
-def test_video_service_rejects_non_url_configuration_without_request(monkeypatch):
+def test_video_service_returns_managed_agent_embed_url(monkeypatch):
     service = VideoService()
-    monkeypatch.setattr(service.settings, "beyond_presence_api_key", "test-key")
-    monkeypatch.setattr(service.settings, "beyond_presence_base_url", "not-a-url")
+    monkeypatch.setattr(service.settings, "beyond_presence_agent_id", "agent-id-123")
+
+    result = service.create_session("interview-id")
+
+    assert result == {
+        "available": True,
+        "embed_url": "https://bey.chat/agent-id-123",
+    }
+
+
+def test_video_service_requires_a_valid_agent_id(monkeypatch):
+    service = VideoService()
+    monkeypatch.setattr(service.settings, "beyond_presence_agent_id", "https://evil.example")
 
     result = service.create_session("interview-id")
 
     assert result["available"] is False
-    assert "HTTPS URL" in result["message"]
+    assert "BEYOND_PRESENCE_AGENT_ID" in result["message"]
 
 
 def test_groq_model_not_found_has_configuration_guidance(monkeypatch):

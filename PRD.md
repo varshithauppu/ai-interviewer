@@ -215,41 +215,28 @@ Acceptance criteria: - The candidate can answer all questions. -
 Answers are stored in the correct order. - The interview can be resumed
 after a recoverable request failure.
 FR-07: Video interview
-Description: The candidate must be able to conduct a video-style
-interview using a Beyond Presence avatar integration.
+Description: The candidate can speak with a Beyond Presence Managed
+Agent embedded in the interview page.
 
-Planned experience: 1. The application creates or requests a video
-session using the provider's supported API. 2. The user is shown the
-avatar/interview interface. 3. The avatar presents the current interview
-question. 4. The candidate responds using the input method supported by
-the provider integration (for example, microphone/audio if available).
-5. The application obtains the response as text or another supported
-result. 6. The answer is stored against the current question. 7. The
-next question is presented. 8. The interview ends and proceeds to
-evaluation.
+Planned experience: 1. The application embeds the configured agent at
+the provider's documented `https://bey.chat/{agent-id}` URL. 2. The
+candidate interacts with the avatar using the provider's camera and
+microphone interface. 3. The application continues to display its
+generated question and typed-answer input. 4. The candidate types their
+answer in the application so it is stored against the corresponding
+question and included in the existing scorecard.
 
-Integration requirements: - Confirm that the Beyond Presence account
-provides API access and the required video/avatar capabilities. - Use
-the provider's current official API documentation to confirm
-authentication, session creation, supported browsers, audio input,
-streaming, and usage limits. - Keep provider credentials on the
-server. - Do not assume that a video avatar provider automatically
-supplies speech recognition, transcription, or interview scoring.
-Implement or integrate those capabilities separately if needed. - Handle
-denied microphone/camera permissions, unsupported browsers, dropped
-connections, and provider errors. - Provide a text interview fallback.
+Integration requirements: - Configure the provider's Managed Agent ID
+using `BEYOND_PRESENCE_AGENT_ID`; the documented iframe integration
+does not require an API key. - Do not assume the provider conversation
+is synchronized with the application's generated questions or that its
+transcript is imported into the app's scorecard. - Provide a text
+interview fallback if no agent is configured.
 
-MVP fallback: If full two-way video interaction cannot be completed
-within the project timeline or the provider does not expose the required
-capability, implement an avatar that presents questions while the
-candidate's answer is captured through a separate supported input
-mechanism. Clearly label this as a limited video/avatar mode rather than
-claiming unsupported live conversation.
-
-Acceptance criteria: - The application can create and end a
-supported avatar session. - Questions and answers remain associated with
-the correct interview. - A provider outage does not prevent use of text
-mode.
+Acceptance criteria: - A configured Managed Agent is embedded with
+camera and microphone permissions. - The app's existing question,
+answer, and scorecard workflow remains intact. - Missing provider
+configuration falls back to text mode with a clear message.
 FR-08: Answer evaluation
 Description: Groq must evaluate the candidate's answers against the
 question, role, and relevant resume context.
@@ -847,13 +834,12 @@ DATABASE_URL=sqlite:///./ai_interviewer.db
 GROQ_API_KEY=your_groq_api_key
 GROQ_MODEL=your_available_model_name
 
-BEYOND_PRESENCE_API_KEY=your_provider_key
-BEYOND_PRESENCE_BASE_URL=provider_documented_base_url
+BEYOND_PRESENCE_AGENT_ID=your_managed_agent_id
 
 MAX_RESUME_SIZE_MB=5
-These are example variable names, not confirmed Beyond Presence endpoint
-details. Use the exact credentials, endpoint configuration, and model
-identifier specified by the providers' current documentation.
+Create a Managed Agent in Beyond Presence Studio and use the agent ID
+from its `bey.chat/{agent-id}` link. The iframe embed does not require an
+API key.
 
 Never commit .env files or real secrets to Git.
 16.2 Local development

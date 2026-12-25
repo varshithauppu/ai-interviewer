@@ -12,6 +12,8 @@ const state = {
   interviewId: null,
   ownerToken: null,
   mode: "text",
+  videoUrl: null,
+  modeNotice: "",
   resumeFile: null,
   questionFallbackNotice: "",
   remainingSeconds: 300,
@@ -181,7 +183,7 @@ function landingScreen() {
         <div class="feature-grid">
           ${featureCard("spark", "AI-Powered Interviews", "Practise with questions generated around your resume, projects, and target role.")}
           ${featureCard("file", "Resume Analysis", "Extract your skills, experience, education, projects, tools, and improvement areas.")}
-          ${featureCard("video", "Video Interview", "Use an avatar-led interview when a provider is configured, with text fallback support.")}
+          ${featureCard("video", "Video Interview", "Talk with your configured Beyond Presence Managed Agent during interview practice.")}
           ${featureCard("chat", "Text Interview", "Answer questions in a focused chat-style experience and move at your own pace.")}
           ${featureCard("chart", "Instant Feedback", "Receive structured answer evaluation and actionable suggestions after every interview.")}
           ${featureCard("target", "Skill Gap Detection", "Compare your resume with the role's expected skills and identify what to learn next.")}
@@ -645,7 +647,7 @@ function modeScreen() {
         <div class="analysis-heading"><div><span class="eyebrow">Choose your format</span><h1>How would you like to interview?</h1></div><span class="time-chip">5-minute session</span></div>
         <div class="mode-grid">
           <article class="mode-option selected" data-mode="text" tabindex="0" role="radio" aria-checked="true"><span class="mode-icon">${icon("chat")}</span><span class="recommended">Recommended</span><h3>Text Interview</h3><p>Read questions and type structured answers. Ideal for practising clarity and technical depth.</p><span class="radio-mark"></span></article>
-          <article class="mode-option" data-mode="video" tabindex="0" role="radio" aria-checked="false"><span class="mode-icon">${icon("video")}</span><h3>Video Interview</h3><p>Use an AI avatar when Beyond Presence credentials are configured. Text fallback is available.</p><span class="radio-mark"></span></article>
+          <article class="mode-option" data-mode="video" tabindex="0" role="radio" aria-checked="false"><span class="mode-icon">${icon("video")}</span><h3>Video Interview</h3><p>Talk with your configured Beyond Presence Managed Agent. Text fallback is available.</p><span class="radio-mark"></span></article>
         </div>
         <div class="button-row"><button id="mode-back" class="button ghost">Back to Resume</button><button id="start-button" class="button">Start Interview</button></div>
       </section>
@@ -669,12 +671,15 @@ function modeScreen() {
       setLoading("Preparing questions...", true);
       await api(`/api/interviews/${state.interviewId}/mode`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: selectedMode }) });
       state.mode = selectedMode;
+      state.videoUrl = null;
+      state.modeNotice = "";
       updateHistoryEntry({ mode: selectedMode, status: "in_progress" });
       const start = await api(`/api/interviews/${state.interviewId}/start`, { method: "POST" });
       state.questionFallbackNotice = start.question_source === "fallback" ? start.question_notice : "";
       if (selectedMode === "video") {
         const video = await api(`/api/interviews/${state.interviewId}/video-session`, { method: "POST" });
-        if (!video.available) { showError(`${video.message} Continuing in text mode.`); state.mode = "text"; }
+        if (!video.available) { state.modeNotice = `${video.message} Continuing in text mode.`; state.mode = "text"; }
+        else state.videoUrl = video.embed_url;
       }
       startTimer();
       textInterviewScreen();
@@ -720,22 +725,40 @@ async function textInterviewScreen() {
 
 function renderQuestion(question) {
   const progress = ((question.sequence_number - 1) / question.total) * 100;
-  root.innerHTML = `
-    <main class="interview-shell">
-      <header class="interview-header"><div class="brand"><span class="brand-mark">${icon("spark")}</span><span>AI <strong>Interviewer</strong></span></div><div class="interview-status"><span><i></i> Interview in progress</span><strong id="interview-timer">${formatTime(state.remainingSeconds)}</strong></div><button id="end-button" class="button ghost danger">End Interview</button></header>
-      <section class="interview-panel">
-        <div class="progress-head"><span>Question ${question.sequence_number} of ${question.total}</span><span>${escapeHtml(question.category)}</span></div>
-        ${state.questionFallbackNotice && question.sequence_number === 1 ? `<p class="notice">${escapeHtml(state.questionFallbackNotice)}</p>` : ""}
-        <div class="progress-track"><div class="progress-bar" style="width:${progress}%"></div></div>
-        <div class="question-layout">
-          <div class="interviewer-avatar"><div class="avatar-head">AI</div><span>AI Interviewer</span><div class="voice-bars large"><i></i><i></i><i></i><i></i><i></i></div></div>
-          <div class="answer-area"><span class="category">${escapeHtml(question.category)}</span><h1>${escapeHtml(question.text)}</h1><div class="field"><label for="answer">Your answer</label><textarea id="answer" maxlength="5000" placeholder="Structure your answer and include a concrete example..."></textarea><div class="answer-meta"><span id="answer-count">0</span>/5000</div></div><button id="submit-answer" class="button submit-answer">Submit Answer <span>→</span></button></div>
-        </div>
-      </section>
-    </main>`;
+  const noticeMarkup = [
+    state.questionFallbackNotice && question.sequence_number === 1
+      ? `<p class="notice">${escapeHtml(state.questionFallbackNotice)}</p>`
+      : "",
+    state.modeNotice ? `<p class="notice">${escapeHtml(state.modeNotice)}</p>` : "",
+  ].join("");
+  const answerMarkup = `<span class="category">${escapeHtml(question.category)}</span><h1>${escapeHtml(question.text)}</h1><div class="field"><label for="answer">Your answer</label><textarea id="answer" maxlength="5000" placeholder="Structure your answer and include a concrete example..."></textarea><div class="answer-meta"><span id="answer-count">0</span>/5000</div></div><button id="submit-answer" class="button submit-answer">Submit Answer <span>→</span></button>`;
+  const videoFrame = state.mode === "video" && document.getElementById("video-agent-frame");
+
+  if (videoFrame) {
+    document.getElementById("question-counter").textContent = `Question ${question.sequence_number} of ${question.total}`;
+    document.getElementById("question-category").textContent = question.category;
+    document.getElementById("interview-notices").innerHTML = noticeMarkup;
+    document.getElementById("interview-progress").style.width = `${progress}%`;
+    document.querySelector(".answer-area").innerHTML = answerMarkup;
+  } else {
+    root.innerHTML = `
+      <main class="interview-shell">
+        <header class="interview-header"><div class="brand"><span class="brand-mark">${icon("spark")}</span><span>AI <strong>Interviewer</strong></span></div><div class="interview-status"><span><i></i> Interview in progress</span><strong id="interview-timer">${formatTime(state.remainingSeconds)}</strong></div><button id="end-button" class="button ghost danger">End Interview</button></header>
+        <section class="interview-panel">
+          <div class="progress-head"><span id="question-counter">Question ${question.sequence_number} of ${question.total}</span><span id="question-category">${escapeHtml(question.category)}</span></div>
+          <div id="interview-notices">${noticeMarkup}</div>
+          <div class="progress-track"><div id="interview-progress" class="progress-bar" style="width:${progress}%"></div></div>
+          ${state.mode === "video" && state.videoUrl ? `<section class="video-agent-panel"><div><strong>Beyond Presence video interviewer</strong><p>Talk with the avatar, then type your answer below to include it in your existing scorecard.</p></div><iframe id="video-agent-frame" class="video-agent-frame" src="${escapeHtml(state.videoUrl)}" title="Beyond Presence video interviewer" allow="camera; microphone; fullscreen" allowfullscreen></iframe></section>` : ""}
+          <div class="question-layout${state.mode === "video" && state.videoUrl ? " video-question-layout" : ""}">
+            ${state.mode === "video" && state.videoUrl ? "" : `<div class="interviewer-avatar"><div class="avatar-head">AI</div><span>AI Interviewer</span><div class="voice-bars large"><i></i><i></i><i></i><i></i><i></i></div></div>`}
+            <div class="answer-area">${answerMarkup}</div>
+          </div>
+        </section>
+      </main>`;
+  }
   const answer = document.getElementById("answer");
   answer.addEventListener("input", () => document.getElementById("answer-count").textContent = answer.value.length);
-  document.getElementById("end-button").addEventListener("click", () => completeInterview());
+  document.getElementById("end-button").onclick = () => completeInterview();
   document.getElementById("submit-answer").addEventListener("click", async () => {
     const text = answer.value.trim();
     if (!text) { showError("Please enter an answer before continuing."); answer.focus(); return; }

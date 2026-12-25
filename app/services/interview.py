@@ -46,5 +46,8 @@ def fallback_evaluation(question: str, answer: str) -> dict:
         "reasoning_score": 55 if length >= 80 else 35,
         "strengths": ["You provided a response to the question."],
         "improvement": ["Add a specific example and explain your reasoning clearly."],
-        "feedback": "This is offline practice feedback. Configure GROQ_API_KEY for AI-assisted evaluation.",
+        "feedback": (
+            "LOCAL PRACTICE ESTIMATE: This is offline practice feedback. "
+            "Add a specific example and explain your reasoning clearly."
+        ),
     }

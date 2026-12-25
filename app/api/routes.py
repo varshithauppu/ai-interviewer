@@ -420,21 +420,28 @@ def complete_interview(interview_id: str, x_session_token: str = Header(..., ali
     if not answered_questions:
         raise HTTPException(409, "Submit at least one answer before generating results.")
 
+    rate_limited = False
     for question in interview.questions:
         answer = question.answer
         if answer is None or answer.evaluation is not None:
             continue
-        try:
-            data = groq.evaluate_answer(
-                interview.role,
-                question.question_text,
-                answer.answer_text,
-                interview.resume_analysis or {},
-            )
-        except RuntimeError as exc:
-            if settings.groq_api_key:
-                raise HTTPException(502, str(exc))
+        if rate_limited:
             data = fallback_evaluation(question.question_text, answer.answer_text)
+        else:
+            try:
+                data = groq.evaluate_answer(
+                    interview.role,
+                    question.question_text,
+                    answer.answer_text,
+                    interview.resume_analysis or {},
+                )
+            except GroqRateLimitError:
+                rate_limited = True
+                data = fallback_evaluation(question.question_text, answer.answer_text)
+            except RuntimeError as exc:
+                if settings.groq_api_key:
+                    raise HTTPException(502, str(exc))
+                data = fallback_evaluation(question.question_text, answer.answer_text)
 
         scores = {
             "relevance": clamp_score(data.get("relevance_score")),
@@ -518,17 +525,17 @@ def get_result(interview_id: str, x_session_token: str = Header(..., alias="X-Se
     else:
         assessment = "Useful practice baseline. Review the role fundamentals and build answers around concrete examples."
 
-    local_estimate = bool(question_evaluations) and all(
+    local_estimate = any(
         item["feedback"].startswith("LOCAL PRACTICE ESTIMATE:")
         for item in question_evaluations
     )
     score_notice = None
     if local_estimate:
         score_notice = (
-            "This is a local practice estimate, not a Groq-generated evaluation or a prediction "
-            "of hiring success. Treat it as guidance for practice."
+            "One or more answers use local practice estimates because AI scoring was unavailable. "
+            "Treat those scores as practice guidance, not as AI-generated evaluations or a prediction "
+            "of hiring success."
         )
-        assessment = f"{score_notice} {assessment}"
 
     return {
         "candidate_name": interview.candidate.name,

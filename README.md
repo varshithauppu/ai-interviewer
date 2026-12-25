@@ -9,7 +9,7 @@ An interview-practice application with a FastAPI backend and JavaScript website,
 - Groq-powered resume analysis, question generation, answer evaluation, and final feedback
 - Graceful offline fallback responses when Groq is not configured
 - Text interview workflow with saved progress
-- Beyond Presence integration hook with a text-mode fallback
+- Beyond Presence Managed Agent video embed with a text-mode fallback
 - Weighted question and overall scoring
 - Account registration and login with salted scrypt password hashes
 - Expiring account sessions and account-linked interview history
@@ -52,13 +52,12 @@ Open the Streamlit URL shown in the terminal, usually <http://localhost:8501>.
    DATABASE_URL = "sqlite:///./ai_interviewer.db"
    GROQ_API_KEY = ""
    GROQ_MODEL = "qwen/qwen3.8-27b"
-   BEYOND_PRESENCE_API_KEY = ""
-   BEYOND_PRESENCE_BASE_URL = ""
+   BEYOND_PRESENCE_AGENT_ID = ""
    MAX_RESUME_SIZE_MB = 5
    INTERVIEW_QUESTION_COUNT = 3
    ```
 
-Replace the empty `GROQ_API_KEY` value with a valid key if live AI analysis and feedback are required; keep it blank to use the built-in offline fallbacks. Configure the Beyond Presence key and its documented HTTPS base URL only if using that provider. Do not put an API key in the `BEYOND_PRESENCE_BASE_URL` field.
+Replace the empty `GROQ_API_KEY` value with a valid key if live AI analysis and feedback are required; keep it blank to use the built-in offline fallbacks. For video mode, create a Managed Agent in Beyond Presence Studio and set `BEYOND_PRESENCE_AGENT_ID` to the ID in its `bey.chat/<agent-id>` conversation link. The iframe integration does not require an API key.
 
 Streamlit Secrets must be valid TOML, unlike `.env` files: text values require quotes, while numbers do not. The sample configuration is in `.streamlit/secrets.toml.example`; the real `.streamlit/secrets.toml` is ignored by Git.
 
@@ -69,11 +68,13 @@ The app runs the interview API in the Streamlit process; it does not require a s
 Copy `.env.example` to `.env` and configure:
 
 - `GROQ_API_KEY` and `GROQ_MODEL` for live AI operations
-- `BEYOND_PRESENCE_API_KEY` and `BEYOND_PRESENCE_BASE_URL` for the provider integration
+- `BEYOND_PRESENCE_AGENT_ID` for the Beyond Presence Managed Agent embed
 - `MAX_RESUME_SIZE_MB` for upload limits
 - `DATABASE_URL` for database configuration
 
 Do not commit `.env` or real API credentials.
+
+Video mode embeds the configured Managed Agent and retains the existing in-app questions and scorecard. Candidates should also type each answer in the app; the provider's separate conversation transcript is not currently imported into the app's scorecard.
 
 ## API documentation
 
