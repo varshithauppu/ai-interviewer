@@ -11,6 +11,12 @@ import app.api.routes as routes
 from app.database import Base, get_db
 from app.main import app
 from app.services.resume import extract_pdf_text, validate_pdf_upload
+from app.services.analytics import (
+    build_local_recommendations,
+    build_question_insights,
+    calculate_skill_scores,
+    create_performance_report,
+)
 from app.services.scoring import weighted_score
 from app.services.video import VideoService
 from app.services.groq import GroqService, GroqRateLimitError, QuestionGenerationError
@@ -265,8 +271,12 @@ def test_complete_text_interview_workflow_with_mocked_ai(client, monkeypatch):
         "clarity_score": 90,
         "completeness_score": 60,
         "reasoning_score": 50,
+        "strengths": ["Clear, organized explanation."],
+        "improvement": ["Add a measurable result."],
+        "suggested_answer": "I designed the API, tested edge cases, and measured its reliability.",
         "feedback": "Good response; include a concrete example.",
     }
+    recommendation_calls = 0
     monkeypatch.setattr(routes.groq, "analyze_resume", lambda text: analysis)
     monkeypatch.setattr(routes.groq, "generate_questions", lambda role, resume, count: questions[:count])
     monkeypatch.setattr(routes.settings, "groq_api_key", "test-key")
@@ -280,6 +290,21 @@ def test_complete_text_interview_workflow_with_mocked_ai(client, monkeypatch):
         return evaluation
 
     monkeypatch.setattr(routes.groq, "evaluate_answer", evaluate_with_one_rate_limit)
+
+    def make_recommendations(role, evaluations):
+        nonlocal recommendation_calls
+        recommendation_calls += 1
+        assert role == "Python Developer"
+        assert evaluations
+        return {
+            "top_areas_to_improve": ["Practical reasoning"],
+            "technical_topics": ["API testing"],
+            "communication_tips": ["Use a concise example."],
+            "suggested_practice_questions": ["How do you test an API?"],
+            "preparation_plan": ["Practise one API example."],
+        }
+
+    monkeypatch.setattr(routes.groq, "generate_performance_recommendations", make_recommendations)
 
     candidate = client.post("/api/candidates", json={"name": "Ananya"}).json()
     interview = client.post("/api/interviews", json={
@@ -331,10 +356,78 @@ def test_complete_text_interview_workflow_with_mocked_ai(client, monkeypatch):
     assert result.json()["score_notice"]
     assert "local practice estimates" in result.json()["score_notice"]
     assert result.json()["question_evaluations"][0]["feedback"] == evaluation["feedback"]
+    assert result.json()["question_evaluations"][0]["strengths"] == evaluation["strengths"]
+    assert result.json()["question_evaluations"][0]["improvements"] == evaluation["improvement"]
+    assert result.json()["question_evaluations"][0]["suggested_answer"] == evaluation["suggested_answer"]
     assert all(
         item["feedback"].startswith("LOCAL PRACTICE ESTIMATE:")
         for item in result.json()["question_evaluations"][1:]
     )
+    headers = {"X-Session-Token": interview["owner_token"]}
+    first_recommendations = client.post(
+        f"/api/interviews/{interview['id']}/recommendations",
+        headers=headers,
+    )
+    second_recommendations = client.post(
+        f"/api/interviews/{interview['id']}/recommendations",
+        headers=headers,
+    )
+    assert first_recommendations.status_code == 200
+    assert second_recommendations.json() == first_recommendations.json()
+    assert first_recommendations.json()["source"] == "ai"
+    assert recommendation_calls == 1
+
+
+def test_analytics_uses_only_saved_scores_and_creates_a_pdf_report():
+    evaluations = [{
+        "question": "How would you test an API?",
+        "answer": "I would verify responses and test edge cases.",
+        "category": "Technical",
+        "total_score": 72,
+        "criterion_scores": [
+            {"name": "Relevance", "score": 80},
+            {"name": "Technical accuracy", "score": 60},
+            {"name": "Clarity", "score": 85},
+            {"name": "Completeness", "score": 70},
+            {"name": "Practical reasoning", "score": 65},
+        ],
+        "strengths": ["Clear explanation."],
+        "improvements": ["Add edge-case examples."],
+        "suggested_answer": "I test expected results, errors, and boundary cases.",
+    }]
+    scores = calculate_skill_scores(evaluations)
+    assert scores["Technical knowledge"] == 60
+    assert scores["Communication skills"] == 85
+    assert scores["Answer relevance"] == 80
+    assert scores["Problem-solving skills"] == 65
+    assert scores["Confidence and clarity"] == 85
+
+    insights = build_question_insights(evaluations)
+    assert insights[0]["missing"] == [
+        "Technical accuracy scored 60%.",
+        "Practical reasoning scored 65%.",
+    ]
+    recommendations = build_local_recommendations(scores, evaluations)
+    assert recommendations["technical_topics"] == ["Technical"]
+    assert "Technical knowledge" in recommendations["top_areas_to_improve"][0]
+
+    report = create_performance_report(
+        {
+            "candidate_name": "Test Candidate",
+            "role": "Python Developer",
+            "interview_date": "2026-12-26",
+            "overall_score": 72,
+            "question_evaluations": evaluations,
+        },
+        scores,
+        insights,
+        recommendations,
+    )
+    document = pymupdf.open(stream=report, filetype="pdf")
+    extracted_text = "\n".join(page.get_text() for page in document)
+    document.close()
+    assert "Test Candidate" in extracted_text
+    assert "Suggested answer" in extracted_text
 
 
 @pytest.mark.parametrize(

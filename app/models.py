@@ -106,3 +106,30 @@ class AnswerEvaluation(Base):
     total_score: Mapped[float] = mapped_column(Float)
     feedback: Mapped[str] = mapped_column(Text)
     answer: Mapped["InterviewAnswer"] = relationship(back_populates="evaluation")
+    details: Mapped["AnswerEvaluationDetails | None"] = relationship(
+        back_populates="evaluation", uselist=False, cascade="all, delete-orphan"
+    )
+
+
+class AnswerEvaluationDetails(Base):
+    __tablename__ = "answer_evaluation_details"
+
+    evaluation_id: Mapped[str] = mapped_column(
+        ForeignKey("answer_evaluations.id", ondelete="CASCADE"), primary_key=True
+    )
+    strengths: Mapped[list[str]] = mapped_column(JSON, default=list)
+    improvements: Mapped[list[str]] = mapped_column(JSON, default=list)
+    suggested_answer: Mapped[str] = mapped_column(Text, default="")
+    evaluation: Mapped["AnswerEvaluation"] = relationship(back_populates="details")
+
+
+class InterviewRecommendations(Base):
+    __tablename__ = "interview_recommendations"
+
+    interview_id: Mapped[str] = mapped_column(
+        ForeignKey("interview_sessions.id", ondelete="CASCADE"), primary_key=True
+    )
+    recommendations: Mapped[dict] = mapped_column(JSON)
+    source: Mapped[str] = mapped_column(String(20), nullable=False)
+    notice: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)

@@ -10,6 +10,7 @@ An interview-practice application with a FastAPI backend and JavaScript website,
 - Graceful offline fallback responses when Groq is not configured
 - Text interview workflow with saved progress
 - Beyond Presence Managed Agent video embed with a text-mode fallback
+- Performance analytics dashboard with persisted interview history, interactive charts, AI recommendations, and PDF reports
 - Weighted question and overall scoring
 - Account registration and login with salted scrypt password hashes
 - Expiring account sessions and account-linked interview history
@@ -62,6 +63,15 @@ Replace the empty `GROQ_API_KEY` value with a valid key if live AI analysis and 
 Streamlit Secrets must be valid TOML, unlike `.env` files: text values require quotes, while numbers do not. The sample configuration is in `.streamlit/secrets.toml.example`; the real `.streamlit/secrets.toml` is ignored by Git.
 
 The app runs the interview API in the Streamlit process; it does not require a separate backend URL or hosting service. Streamlit Cloud's local filesystem is not durable storage, so the default SQLite database and uploaded resumes may be lost when the app restarts or redeploys. Reliable persistence requires durable storage.
+
+The Performance Analytics page is available from the interview dashboard and scorecard. It uses saved answer evaluations, provides Plotly skill/question/history charts, and caches one set of AI recommendations per completed interview in SQLite. If AI recommendations are unavailable, the page labels its score-derived practice suggestions. Demo history remains limited to the current Streamlit session.
+
+Install dependencies and run the analytics-enabled app with:
+
+```powershell
+python -m pip install -r requirements.txt
+streamlit run streamlit_app.py
+```
 
 ## Environment
 

@@ -9,7 +9,16 @@ from sqlalchemy.pool import StaticPool
 from streamlit.testing.v1 import AppTest
 
 from app.streamlit_api import APIRequestError, apply_backend_secrets, request_api
-from app.database import get_db
+from app.database import Base, get_db
+from app.models import (
+    AnswerEvaluation,
+    AnswerEvaluationDetails,
+    Candidate,
+    InterviewAnswer,
+    InterviewQuestion,
+    InterviewRecommendations,
+    InterviewSession,
+)
 
 
 STREAMLIT_APP = Path(__file__).resolve().parents[1] / "streamlit_app.py"
@@ -25,6 +34,106 @@ def test_native_streamlit_app_renders_without_a_backend_url():
 
     assert not app.exception
     assert any(widget.label == "Target job role" for widget in app.text_input)
+
+
+def test_analytics_dashboard_renders_from_saved_interview_data(monkeypatch):
+    import app.main as main
+
+    test_engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(test_engine)
+    test_session_local = sessionmaker(bind=test_engine, autoflush=False, autocommit=False)
+    with test_session_local() as db:
+        candidate = Candidate(name="Analytics Candidate")
+        interview = InterviewSession(
+            candidate=candidate,
+            role="Python Developer",
+            owner_token="analytics-owner-token",
+            interview_mode="text",
+            status="completed",
+            overall_score=78,
+        )
+        question = InterviewQuestion(
+            session=interview,
+            question_text="How do you test an API?",
+            category="Technical",
+            sequence_number=1,
+        )
+        answer = InterviewAnswer(
+            question=question,
+            answer_text="I test normal responses, invalid inputs, and edge cases.",
+        )
+        evaluation = AnswerEvaluation(
+            answer=answer,
+            relevance_score=80,
+            technical_score=75,
+            clarity_score=85,
+            completeness_score=70,
+            reasoning_score=65,
+            total_score=76.5,
+            feedback="A clear answer with a useful testing example.",
+        )
+        evaluation.details = AnswerEvaluationDetails(
+            strengths=["Clear, organized answer."],
+            improvements=["Mention automated regression tests."],
+            suggested_answer="I test normal, error, boundary, and regression cases.",
+        )
+        db.add(interview)
+        db.flush()
+        db.add(InterviewRecommendations(
+            interview_id=interview.id,
+            recommendations={
+                "top_areas_to_improve": ["Practical reasoning"],
+                "technical_topics": ["API testing"],
+                "communication_tips": ["Keep the example concise."],
+                "suggested_practice_questions": ["How would you test an API?"],
+                "preparation_plan": ["Practise API test cases."],
+            },
+            source="ai",
+        ))
+        interview_id = interview.id
+        db.commit()
+
+    test_session_local = sessionmaker(bind=test_engine, autoflush=False, autocommit=False)
+
+    def get_test_db():
+        db = test_session_local()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    monkeypatch.setattr(main, "engine", test_engine)
+    main.app.dependency_overrides[get_db] = get_test_db
+    app = AppTest.from_file(str(STREAMLIT_APP))
+    app.session_state["page"] = "analytics"
+    app.session_state["demo_mode"] = True
+    app.session_state["demo_history"] = [{
+        "id": interview_id,
+        "owner_token": "analytics-owner-token",
+        "candidate_name": "Analytics Candidate",
+        "role": "Python Developer",
+        "status": "completed",
+        "mode": "text",
+        "overall_score": 78,
+        "completed_at": "2026-12-26T12:00:00+00:00",
+        "question_count": 1,
+    }]
+    try:
+        app.run(timeout=30)
+        assert not app.exception
+        assert any("Your interview performance" in item.value for item in app.title)
+        assert len(app.get("plotly_chart")) == 3
+        assert any(
+            button.label == "Download performance report"
+            for button in app.sidebar.download_button
+        )
+    finally:
+        main.app.dependency_overrides.clear()
+        test_engine.dispose()
 
 
 def test_streamlit_toml_settings_are_applied_to_backend_environment(monkeypatch):

@@ -10,11 +10,13 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.database import get_db
 from app.models import (
+    AnswerEvaluationDetails,
     Candidate,
     InterviewSession,
     InterviewQuestion,
     InterviewAnswer,
     AnswerEvaluation,
+    InterviewRecommendations,
     User,
     UserSession,
 )
@@ -30,6 +32,7 @@ from app.schemas import (
 )
 from app.services.groq import GroqService, GroqRateLimitError, QuestionGenerationError
 from app.services.interview import fallback_resume_analysis, fallback_questions, fallback_evaluation
+from app.services.analytics import calculate_skill_scores, build_local_recommendations
 from app.services.resume import validate_pdf_upload, extract_pdf_text, save_private_resume
 from app.services.scoring import WEIGHTS, clamp_score, weighted_score
 from app.services.video import VideoService
@@ -42,6 +45,20 @@ groq = GroqService()
 video = VideoService()
 storage_dir = Path("data/resumes")
 SESSION_LIFETIME = timedelta(days=30)
+
+
+def clean_text_list(value: object, limit: int = 6) -> list[str]:
+    if isinstance(value, str):
+        values = [value]
+    elif isinstance(value, list):
+        values = value
+    else:
+        return []
+    return [
+        item.strip()[:1000]
+        for item in values
+        if isinstance(item, str) and item.strip()
+    ][:limit]
 
 
 def resolve_user(authorization: str | None, db: Session) -> User | None:
@@ -167,6 +184,7 @@ def account_interviews(
             "owner_token": interview.owner_token,
             "created_at": interview.created_at,
             "completed_at": interview.completed_at,
+            "question_count": len(interview.questions),
             "resume_analysis": interview.resume_analysis,
         }
         for interview in interviews
@@ -461,6 +479,17 @@ def complete_interview(interview_id: str, x_session_token: str = Header(..., ali
             feedback=str(data.get("feedback") or "Keep practising with specific examples."),
         )
         db.add(evaluation)
+        db.flush()
+        db.add(AnswerEvaluationDetails(
+            evaluation=evaluation,
+            strengths=clean_text_list(data.get("strengths")),
+            improvements=clean_text_list(data.get("improvement")),
+            suggested_answer=(
+                data.get("suggested_answer", "").strip()[:5000]
+                if isinstance(data.get("suggested_answer"), str)
+                else ""
+            ),
+        ))
         db.commit()
 
     evaluations = [q.answer.evaluation for q in interview.questions if q.answer is not None and q.answer.evaluation is not None]
@@ -498,9 +527,33 @@ def get_result(interview_id: str, x_session_token: str = Header(..., alias="X-Se
             "question_id": question.id,
             "question": question.question_text,
             "answer": answer.answer_text,
+            "category": question.category,
             "criterion_scores": criterion_scores,
             "total_score": evaluation.total_score,
             "feedback": evaluation.feedback,
+            "strengths": (
+                evaluation.details.strengths
+                if evaluation.details and evaluation.details.strengths
+                else [
+                    f"{item['name']} scored {item['score']:.0f}%."
+                    for item in criterion_scores
+                    if item["score"] >= 70
+                ]
+            ),
+            "improvements": (
+                evaluation.details.improvements
+                if evaluation.details and evaluation.details.improvements
+                else [
+                    f"{item['name']} scored {item['score']:.0f}%."
+                    for item in criterion_scores
+                    if item["score"] < 70
+                ]
+            ),
+            "suggested_answer": (
+                evaluation.details.suggested_answer
+                if evaluation.details and evaluation.details.suggested_answer
+                else ""
+            ),
         })
 
         if evaluation.total_score >= 70:
@@ -550,6 +603,82 @@ def get_result(interview_id: str, x_session_token: str = Header(..., alias="X-Se
         "topics_to_revise": topics,
         "recommendations": recommendations,
         "assessment": assessment,
+    }
+
+
+@router.post("/interviews/{interview_id}/recommendations")
+def interview_recommendations(
+    interview_id: str,
+    x_session_token: str = Header(..., alias="X-Session-Token"),
+    db: Session = Depends(get_db),
+):
+    interview = require_owner(db, interview_id, x_session_token)
+    if interview.status != "completed":
+        raise HTTPException(409, "Complete the interview before requesting recommendations.")
+
+    cached = db.get(InterviewRecommendations, interview.id)
+    if cached is not None:
+        return {
+            "recommendations": cached.recommendations,
+            "source": cached.source,
+            "notice": cached.notice,
+        }
+
+    question_evaluations = []
+    for question in interview.questions:
+        answer = question.answer
+        if answer is None or answer.evaluation is None:
+            continue
+        evaluation = answer.evaluation
+        question_evaluations.append({
+            "question": question.question_text,
+            "category": question.category,
+            "answer": answer.answer_text,
+            "total_score": evaluation.total_score,
+            "criterion_scores": [
+                {"name": name, "score": score}
+                for name, score in (
+                    ("Relevance", evaluation.relevance_score),
+                    ("Technical accuracy", evaluation.technical_score),
+                    ("Clarity", evaluation.clarity_score),
+                    ("Completeness", evaluation.completeness_score),
+                    ("Practical reasoning", evaluation.reasoning_score),
+                )
+            ],
+            "feedback": evaluation.feedback,
+        })
+    if not question_evaluations:
+        raise HTTPException(409, "No evaluated answers are available for recommendations.")
+
+    skill_scores = calculate_skill_scores(question_evaluations)
+    source = "ai"
+    notice = None
+    try:
+        recommendations = groq.generate_performance_recommendations(
+            interview.role,
+            question_evaluations,
+        )
+    except GroqRateLimitError as exc:
+        recommendations = build_local_recommendations(skill_scores, question_evaluations)
+        source = "practice"
+        notice = f"{exc} Showing recommendations derived from your saved scores."
+    except RuntimeError as exc:
+        recommendations = build_local_recommendations(skill_scores, question_evaluations)
+        source = "practice"
+        notice = f"{exc} Showing recommendations derived from your saved scores."
+
+    saved = InterviewRecommendations(
+        interview_id=interview.id,
+        recommendations=recommendations,
+        source=source,
+        notice=notice,
+    )
+    db.add(saved)
+    db.commit()
+    return {
+        "recommendations": saved.recommendations,
+        "source": saved.source,
+        "notice": saved.notice,
     }
 
 

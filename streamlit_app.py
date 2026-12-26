@@ -2,10 +2,18 @@ from __future__ import annotations
 
 from typing import Any
 
+import plotly.graph_objects as go
 import streamlit as st
 from fastapi import FastAPI
 from streamlit.errors import StreamlitSecretNotFoundError
 
+from app.services.analytics import (
+    build_local_recommendations,
+    build_question_insights,
+    calculate_skill_scores,
+    create_performance_report,
+)
+from app.services.scoring import clamp_score
 from app.streamlit_api import APIRequestError, apply_backend_secrets, request_api
 
 
@@ -40,6 +48,7 @@ def backend_request(
     files: dict[str, tuple[str, bytes, str]] | None = None,
     anonymous: bool = False,
     include_owner: bool = True,
+    owner_token: str | None = None,
 ) -> Any:
     headers: dict[str, str] = {}
     account = st.session_state.get("account")
@@ -48,6 +57,8 @@ def backend_request(
     interview = st.session_state.get("active_interview")
     if interview and include_owner:
         headers["X-Session-Token"] = interview["owner_token"]
+    elif owner_token:
+        headers["X-Session-Token"] = owner_token
     return request_api(
         get_fastapi_app(),
         method,
@@ -68,6 +79,8 @@ for key, default in {
     "mode_notice": "",
     "result": None,
     "demo_history": [],
+    "analytics_result_cache": {},
+    "analytics_recommendation_cache": {},
 }.items():
     if key not in st.session_state:
         st.session_state[key] = default
@@ -93,6 +106,12 @@ st.markdown(
       [data-testid="stHeader"] { background: rgba(255, 254, 253, .9); }
       [data-testid="stToolbar"], #MainMenu, footer { visibility: hidden; height: 0; }
       .block-container { max-width: 1180px; padding: .8rem 1.4rem 3rem; }
+      .analytics-hero { border: 1px solid #e5e1f5; border-radius: 22px; padding: 1.5rem 1.8rem; background: linear-gradient(120deg,#f6f3ff,#f3f8ff 72%,#f4fbf7); }
+      .analytics-card { min-height: 135px; border: 1px solid #e7e5f0; border-radius: 16px; padding: 14px 16px; background: #fff; box-shadow: 0 8px 22px rgba(65,55,115,.06); }
+      .analytics-card-label { color: #706b87; font-size: 12px; font-weight: 700; }
+      .analytics-card-value { margin-top: 10px; color: #28263b; font-size: 28px; font-weight: 850; }
+      .analytics-card-note { margin-top: 5px; color: #7a8190; font-size: 11px; }
+      .analytics-subhead { margin: .5rem 0 0; color: #4d40b5; font-weight: 750; }
       .site-header {
         min-height: 68px; display: flex; align-items: center; justify-content: space-between;
         gap: 1.5rem; border-bottom: 1px solid var(--line); margin-bottom: 1rem;
@@ -760,6 +779,13 @@ def render_dashboard() -> None:
 
     completed = [item for item in history if item.get("status") == "completed"]
     latest = completed[0] if completed else {}
+    if st.button(
+        "View performance analytics",
+        key="dashboard-analytics",
+        disabled=not completed,
+    ):
+        set_page("analytics")
+        st.rerun()
     metrics = st.columns(3)
     metrics[0].metric("Interviews", len(history))
     metrics[1].metric("Latest score", f"{round(latest['overall_score'])}/100" if latest.get("overall_score") is not None else "—")
@@ -998,6 +1024,11 @@ def finish_interview() -> None:
         return
     active["status"] = "completed"
     active["overall_score"] = st.session_state.result["overall_score"]
+    active["completed_at"] = str(st.session_state.result.get("interview_date") or "")
+    active["question_count"] = len(st.session_state.result.get("question_evaluations", []))
+    active["skill_scores"] = calculate_skill_scores(
+        st.session_state.result.get("question_evaluations", [])
+    )
     update_demo_history(active)
     set_page("result")
     st.rerun()
@@ -1064,6 +1095,366 @@ def render_interview() -> None:
         finish_interview()
 
 
+def render_analytics() -> None:
+    render_topbar()
+    account = st.session_state.account
+    if not account and not st.session_state.demo_mode:
+        st.info("Log in or choose the demo to view interview analytics.")
+        if st.button("Return home", key="analytics-home"):
+            set_page("home")
+            st.rerun()
+        return
+
+    try:
+        history = (
+            backend_request("GET", "/api/account/interviews", include_owner=False)
+            if account
+            else st.session_state.demo_history
+        )
+    except APIRequestError as exc:
+        st.error(str(exc))
+        return
+
+    completed = [
+        item for item in history
+        if item.get("status") == "completed" and item.get("overall_score") is not None
+    ]
+    st.markdown('<div class="eyebrow">Performance analytics</div>', unsafe_allow_html=True)
+    st.title("Your interview performance")
+    st.write("Evidence-based insights from your saved interview answers and evaluations.")
+    if not completed:
+        st.info("Complete an interview to unlock your performance dashboard.")
+        if st.button("Back to dashboard", key="analytics-empty-back"):
+            set_page("dashboard")
+            st.rerun()
+        return
+
+    def session_label(item: dict[str, Any]) -> str:
+        date = item.get("completed_at") or item.get("created_at") or "Date unavailable"
+        date_text = str(date).replace("T", " ")[:16]
+        score = item.get("overall_score")
+        return f"{item.get('role') or 'Interview'} · {date_text} · {round(score)}/100"
+
+    sessions_by_id = {item["id"]: item for item in completed}
+    session_ids = list(sessions_by_id)
+    selected_id = st.sidebar.selectbox(
+        "Interview session",
+        session_ids,
+        format_func=lambda interview_id: session_label(sessions_by_id[interview_id]),
+        key="analytics-session",
+    )
+    selected = sessions_by_id[selected_id]
+    section = st.sidebar.radio(
+        "Dashboard sections",
+        ("Overview", "Question analysis", "Strengths and growth", "Progress history", "AI recommendations"),
+        key="analytics-section",
+    )
+    if st.sidebar.button("Back to interview dashboard", key="analytics-back"):
+        set_page("dashboard")
+        st.rerun()
+
+    try:
+        result_cache = st.session_state.analytics_result_cache
+        if selected_id not in result_cache:
+            result_cache[selected_id] = backend_request(
+                "GET",
+                f"/api/interviews/{selected_id}/result",
+                include_owner=False,
+                owner_token=selected.get("owner_token"),
+            )
+        result = result_cache[selected_id]
+    except APIRequestError as exc:
+        st.error(str(exc))
+        return
+
+    question_evaluations = result.get("question_evaluations") or []
+    if not question_evaluations:
+        st.warning("This completed interview has no saved answer evaluations to chart.")
+        return
+    skill_scores = calculate_skill_scores(question_evaluations)
+    question_insights = build_question_insights(question_evaluations)
+
+    try:
+        recommendation_cache = st.session_state.analytics_recommendation_cache
+        if selected_id not in recommendation_cache:
+            recommendation_cache[selected_id] = backend_request(
+                "POST",
+                f"/api/interviews/{selected_id}/recommendations",
+                include_owner=False,
+                owner_token=selected.get("owner_token"),
+            )
+        recommendation_result = recommendation_cache[selected_id]
+    except APIRequestError as exc:
+        st.error(f"Could not load saved performance recommendations: {exc}")
+        return
+
+    recommendations = recommendation_result["recommendations"]
+    if recommendation_result.get("notice"):
+        st.warning(recommendation_result["notice"])
+    if result.get("score_notice"):
+        st.info(result["score_notice"])
+
+    report_pdf = create_performance_report(
+        result,
+        skill_scores,
+        question_insights,
+        recommendations,
+    )
+    st.sidebar.download_button(
+        "Download performance report",
+        data=report_pdf,
+        file_name=f"performance-report-{selected_id[:8]}.pdf",
+        mime="application/pdf",
+        key=f"analytics-report-{selected_id}",
+        use_container_width=True,
+    )
+
+    if section == "Overview":
+        st.markdown(
+            f'<section class="analytics-hero"><span class="eyebrow">Selected interview</span>'
+            f'<h2>{selected.get("role") or "Interview"}</h2>'
+            f'<p>{session_label(selected)} · {len(question_evaluations)} evaluated questions</p></section>',
+            unsafe_allow_html=True,
+        )
+        metric_definitions = (
+            ("🏆", "Overall interview score", clamp_score(result.get("overall_score")), "Weighted answer scores"),
+            ("🧠", "Technical knowledge", skill_scores["Technical knowledge"], "Technical accuracy rubric"),
+            ("💬", "Communication skills", skill_scores["Communication skills"], "Clarity rubric"),
+            ("🎯", "Answer relevance", skill_scores["Answer relevance"], "Relevance rubric"),
+            ("🧩", "Problem-solving skills", skill_scores["Problem-solving skills"], "Practical reasoning rubric"),
+            ("✨", "Confidence and clarity", skill_scores["Confidence and clarity"], "Clarity score only; confidence is not inferred"),
+        )
+        for start in range(0, len(metric_definitions), 3):
+            columns = st.columns(3)
+            for column, (icon, label, score, note) in zip(
+                columns, metric_definitions[start:start + 3]
+            ):
+                with column:
+                    st.markdown(
+                        f'<div class="analytics-card"><div class="analytics-card-label">{icon} {label}</div>'
+                        f'<div class="analytics-card-value">{score:.0f}<span style="font-size:15px"> / 100</span></div>'
+                        f'<div class="analytics-card-note">{note}</div></div>',
+                        unsafe_allow_html=True,
+                    )
+
+        chart_columns = st.columns(2)
+        with chart_columns[0]:
+            st.subheader("Skill profile")
+            radar_labels = [
+                "Technical knowledge",
+                "Communication",
+                "Answer relevance",
+                "Problem-solving",
+                "Completeness",
+            ]
+            radar_scores = [
+                skill_scores["Technical knowledge"],
+                skill_scores["Communication skills"],
+                skill_scores["Answer relevance"],
+                skill_scores["Problem-solving skills"],
+                round(sum(
+                    clamp_score(criterion.get("score"))
+                    for item in question_evaluations
+                    for criterion in item.get("criterion_scores", [])
+                    if isinstance(criterion, dict)
+                    and str(criterion.get("name", "")).casefold() == "completeness"
+                ) / max(1, sum(
+                    1 for item in question_evaluations
+                    for criterion in item.get("criterion_scores", [])
+                    if isinstance(criterion, dict)
+                    and str(criterion.get("name", "")).casefold() == "completeness"
+                )), 1),
+            ]
+            fig = go.Figure(go.Scatterpolar(
+                r=radar_scores + radar_scores[:1],
+                theta=radar_labels + radar_labels[:1],
+                fill="toself",
+                line={"color": "#6558d3", "width": 2},
+                fillcolor="rgba(101,88,211,.18)",
+                name="Skill scores",
+            ))
+            fig.update_layout(
+                polar={"radialaxis": {"visible": True, "range": [0, 100], "gridcolor": "#e9e6f1"},
+                       "angularaxis": {"gridcolor": "#e9e6f1"}},
+                showlegend=False,
+                margin={"l": 35, "r": 35, "t": 30, "b": 25},
+                height=360,
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+            )
+            st.plotly_chart(fig, use_container_width=True)
+        with chart_columns[1]:
+            st.subheader("Question scores")
+            bar = go.Figure(go.Bar(
+                x=[f"Q{item['number']}" for item in question_insights],
+                y=[item["score"] for item in question_insights],
+                text=[f"{item['score']:.0f}" for item in question_insights],
+                textposition="outside",
+                marker_color=["#6558d3" if item["score"] >= 70 else "#79a9d8" for item in question_insights],
+                hovertext=[item["question"] for item in question_insights],
+                hovertemplate="%{hovertext}<br>Score: %{y:.1f}/100<extra></extra>",
+            ))
+            bar.update_layout(
+                yaxis={"range": [0, 110], "title": "Score out of 100"},
+                xaxis_title="Interview question",
+                height=360,
+                margin={"l": 25, "r": 20, "t": 25, "b": 35},
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                showlegend=False,
+            )
+            st.plotly_chart(bar, use_container_width=True)
+
+        criterion_scores = [
+            clamp_score(criterion.get("score"))
+            for item in question_evaluations
+            for criterion in item.get("criterion_scores", [])
+            if isinstance(criterion, dict) and criterion.get("score") is not None
+        ]
+        strong_count = sum(score >= 70 for score in criterion_scores)
+        improvement_count = len(criterion_scores) - strong_count
+        if criterion_scores:
+            st.subheader("Strengths versus improvement areas")
+            donut = go.Figure(go.Pie(
+                labels=["Strengths (70+)", "Areas to improve (<70)"],
+                values=[strong_count, improvement_count],
+                hole=0.68,
+                marker={"colors": ["#6558d3", "#a8c7e5"]},
+                textinfo="label+percent",
+            ))
+            donut.update_layout(
+                height=320,
+                margin={"l": 20, "r": 20, "t": 25, "b": 20},
+                paper_bgcolor="rgba(0,0,0,0)",
+                showlegend=False,
+                annotations=[{
+                    "text": f"{strong_count + improvement_count}<br>criteria",
+                    "showarrow": False,
+                    "font": {"size": 16, "color": "#28263b"},
+                }],
+            )
+            st.plotly_chart(donut, use_container_width=True)
+    elif section == "Question analysis":
+        st.subheader("Question-by-question analysis")
+        for insight in question_insights:
+            with st.expander(
+                f"Question {insight['number']} · {insight['score']:.0f}/100 · {insight['category']}"
+            ):
+                st.markdown("**Interview question**")
+                st.write(insight["question"])
+                st.markdown("**Your submitted answer**")
+                st.write(insight["answer"])
+                st.metric("AI evaluation score", f"{insight['score']:.1f}/100")
+                st.markdown("**What was good**")
+                for item in insight["strengths"]:
+                    st.write(f"• {item}")
+                st.markdown("**What was missing**")
+                for item in insight["missing"]:
+                    st.write(f"• {item}")
+                st.markdown("**Suggested improved answer**")
+                st.write(insight["suggested_answer"])
+                st.markdown("**Specific improvement recommendations**")
+                for item in insight["recommendations"]:
+                    st.write(f"• {item}")
+                st.caption(f"Evaluator feedback: {question_evaluations[insight['number'] - 1].get('feedback') or 'Not recorded'}")
+    elif section == "Strengths and growth":
+        left, right = st.columns(2)
+        with left:
+            st.subheader("My strengths")
+            strong_skills = [
+                (name, score) for name, score in skill_scores.items()
+                if score >= 70
+            ]
+            if not strong_skills:
+                st.info("No skill area reached the 70-point practice threshold in this interview.")
+            for name, score in strong_skills:
+                st.write(f"**{name} · {score:.0f}/100**")
+            strong_answers = [item for item in question_insights if item["score"] >= 70]
+            for item in strong_answers:
+                st.write(f"• Question {item['number']}: {item['question']}")
+                for strength in item["strengths"]:
+                    st.caption(strength)
+        with right:
+            st.subheader("Areas to improve")
+            weak_skills = [
+                (name, score) for name, score in skill_scores.items()
+                if score < 70
+            ]
+            if not weak_skills:
+                st.success("All measured skill averages reached the 70-point practice threshold.")
+            for name, score in weak_skills:
+                st.write(f"**{name} · {score:.0f}/100**")
+            for item in question_insights:
+                if item["score"] < 70 or any(
+                    "scored" in text for text in item["missing"]
+                ):
+                    st.write(f"**Question {item['number']} · {item['category']}**")
+                    for improvement in item["recommendations"]:
+                        st.caption(f"• {improvement}")
+        st.subheader("Practical exercises")
+        for item in recommendations["suggested_practice_questions"]:
+            st.write(f"• {item}")
+    elif section == "Progress history":
+        st.subheader("Performance across interview sessions")
+        dated_sessions = [
+            item for item in reversed(completed)
+            if item.get("overall_score") is not None
+        ]
+        if dated_sessions:
+            line = go.Figure(go.Scatter(
+                x=[
+                    str(item.get("completed_at") or item.get("created_at") or "Date unavailable")
+                    for item in dated_sessions
+                ],
+                y=[clamp_score(item.get("overall_score")) for item in dated_sessions],
+                mode="lines+markers",
+                line={"color": "#6558d3", "width": 3},
+                marker={"size": 9, "color": "#8b78dd"},
+                text=[item.get("role") or "Interview" for item in dated_sessions],
+                hovertemplate="%{text}<br>%{y:.1f}/100<extra></extra>",
+            ))
+            line.update_layout(
+                yaxis={"range": [0, 100], "title": "Overall score"},
+                xaxis_title="Interview date",
+                height=380,
+                margin={"l": 25, "r": 20, "t": 25, "b": 85},
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                xaxis={"tickangle": -25},
+                showlegend=False,
+            )
+            st.plotly_chart(line, use_container_width=True)
+            st.dataframe(
+                [
+                    {
+                        "Date": str(item.get("completed_at") or item.get("created_at") or "Unavailable")[:19],
+                        "Role": item.get("role") or "Interview",
+                        "Questions": item.get("question_count", "Open to view"),
+                        "Score": f"{clamp_score(item.get('overall_score')):.1f}/100",
+                    }
+                    for item in reversed(dated_sessions)
+                ],
+                use_container_width=True,
+                hide_index=True,
+            )
+        else:
+            st.info("Interview dates are not available for the saved sessions.")
+    else:
+        source_label = "Personalized AI recommendations" if recommendation_result.get("source") == "ai" else "Score-based practice suggestions"
+        st.subheader(source_label)
+        for title, key in (
+            ("Top 3 areas to improve", "top_areas_to_improve"),
+            ("Recommended technical topics", "technical_topics"),
+            ("Communication improvement tips", "communication_tips"),
+            ("Suggested practice questions", "suggested_practice_questions"),
+            ("Personalized preparation plan", "preparation_plan"),
+        ):
+            with st.container(border=True):
+                st.markdown(f"**{title}**")
+                for item in recommendations.get(key, []):
+                    st.write(f"• {item}")
+
+
 def render_result() -> None:
     render_topbar()
     result = st.session_state.result
@@ -1078,7 +1469,13 @@ def render_result() -> None:
     st.write(f"{result['role']} · {result['mode']} interview")
     if result.get("score_notice"):
         st.info(result["score_notice"])
-    st.metric("Overall score", f"{round(result['overall_score'])} / 100")
+    score, analytics = st.columns([2, 1])
+    with score:
+        st.metric("Overall score", f"{round(result['overall_score'])} / 100")
+    with analytics:
+        if st.button("View performance analytics", type="primary", key="result-analytics"):
+            set_page("analytics")
+            st.rerun()
     summaries = st.columns(3)
     for column, title, key in zip(
         summaries,
@@ -1105,6 +1502,17 @@ def render_result() -> None:
                     st.metric(criterion["name"], f"{round(criterion['score'])}%")
             st.markdown("**Feedback**")
             st.write(evaluation["feedback"])
+            if evaluation.get("strengths"):
+                st.markdown("**Strengths identified**")
+                for strength in evaluation["strengths"]:
+                    st.write(f"• {strength}")
+            if evaluation.get("improvements"):
+                st.markdown("**Areas to improve**")
+                for improvement in evaluation["improvements"]:
+                    st.write(f"• {improvement}")
+            if evaluation.get("suggested_answer"):
+                st.markdown("**Suggested improved answer**")
+                st.write(evaluation["suggested_answer"])
     dashboard, retake = st.columns(2)
     with dashboard:
         if st.button("Back to dashboard"):
@@ -1138,6 +1546,8 @@ def run_app() -> None:
         render_interview()
     elif page == "result":
         render_result()
+    elif page == "analytics":
+        render_analytics()
     else:
         set_page("home")
         st.rerun()
